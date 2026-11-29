@@ -50,6 +50,8 @@ public struct NicknameSettingFeature: Sendable {
         // 서버는 같은 임시 토큰의 가입을 다시 받지 않아(같은 닉네임이면 R0003, 다른 닉네임이면 서버 오류) 그 응답을 보면
         // 이미 가입된 것으로 보고 같은 계정으로 다시 로그인하게 안내한다.
         var uncertainSignupNickname: String?
+        // 지금 결과를 기다리는 가입 요청에 실어 보낸 닉네임. 응답이 오기 전에 입력을 고쳐도 보낸 값으로 판단한다.
+        var sentSignupNickname: String?
 
         // MARK: - Passed Data (초기 설정 모드에만 사용)
         let tempToken: String?
@@ -143,8 +145,9 @@ public struct NicknameSettingFeature: Sendable {
                 if !state.isTextFieldActive && !state.nickname.isEmpty {
                     state.isTextFieldActive = true
                 }
-                state.isCtaButtonEnabled = true
-                
+                // 가입 결과를 기다리는 동안엔 입력을 고쳐도 CTA를 살리지 않는다 — 가입이 두 번 나가지 않게.
+                state.isCtaButtonEnabled = !state.isSigningUp
+
                 // 입력 값이 변경되면 검증 상태 초기화
                 // 에러 상태(.invalidLength, .invalidCharacters, .unavailable, .saveFailed)나
                 // 성공 상태(.available)에서 다시 입력하면 idle로 리셋
@@ -156,7 +159,7 @@ public struct NicknameSettingFeature: Sendable {
                 return .cancel(id: CancelID.checkNickname)
                 
             case .view(.doneButtonTapped):
-                guard state.isCtaButtonEnabled else { return .none }
+                guard state.isCtaButtonEnabled, !state.isSigningUp else { return .none }
                 
                 // 1단계: 로컬 유효성 검사
                 if !(2...12).contains(state.nickname.count) {
@@ -216,6 +219,7 @@ public struct NicknameSettingFeature: Sendable {
                         // 결과가 올 때까지 CTA를 막아 연타로 가입이 두 번 나가지 않게 한다.
                         state.isCtaButtonEnabled = false
                         state.isSigningUp = true
+                        state.sentSignupNickname = state.nickname
                         return .run { send in
                             await send(.internal(.signupResponse(
                                 await TaskResult { try await userClient.signup(info) }
@@ -287,6 +291,8 @@ public struct NicknameSettingFeature: Sendable {
 
             case let .internal(.signupResponse(.failure(error))):
                 state.isSigningUp = false
+                let sentNickname = state.sentSignupNickname ?? state.nickname
+                state.sentSignupNickname = nil
                 // 임시 토큰 만료(403 A0003)는 다시 눌러도 계속 실패하므로 재시도 대신 로그인부터 다시 안내한다.
                 if case .apiError(code: .expiredToken, message: _) = error as? DomainError {
                     return .send(.delegate(.signupSessionExpired))
@@ -294,7 +300,7 @@ public struct NicknameSettingFeature: Sendable {
                 // 앞서 응답을 못 받은 가입이 있었는데 다시 보낸 가입이 중복 닉네임 · 서버 오류로 거절됨
                 // → 앞 가입이 서버에선 끝났다(QA A5-7). 막다른 '이미 사용 중' 대신 다시 로그인하게 한다.
                 if let uncertain = state.uncertainSignupNickname,
-                   Self.suggestsAlreadySignedUp(error, sentNickname: state.nickname, uncertainNickname: uncertain) {
+                   Self.suggestsAlreadySignedUp(error, sentNickname: sentNickname, uncertainNickname: uncertain) {
                     return .send(.delegate(.signupMayHaveCompleted))
                 }
                 // 일시 오류면 다시 시도할 수 있게 CTA를 살린다(중복·형식 오류는 handleError가 다시 끈다).
@@ -302,7 +308,7 @@ public struct NicknameSettingFeature: Sendable {
                 guard Self.isUncertainFailure(error) else { return handleError(state: &state, error: error) }
                 // 응답을 못 받았다 — 서버엔 계정이 생겼을 수 있다. 다시 누르면 중복 확인을 거치지 않고 같은 닉네임으로
                 // 가입을 다시 보내, 그 응답으로 앞 가입이 끝났는지 가린다(QA A5-7). 확인한 닉네임 안내는 그대로 둔다.
-                state.uncertainSignupNickname = state.nickname
+                state.uncertainSignupNickname = sentNickname
                 let effect = handleError(state: &state, error: error)
                 state.validationState = .available
                 return effect
@@ -335,13 +341,14 @@ public struct NicknameSettingFeature: Sendable {
         .cancellable(id: CancelID.checkNickname, cancelInFlight: true)
     }
 
-    /// 서버가 요청을 받았는지 알 수 없는 실패 — 시간 초과 · 연결 끊김 · 알 수 없는 오류(응답을 읽지 못함 등).
-    /// 앱이 요청을 취소한 경우는 뺀다.
+    /// 서버가 가입을 처리했는지 알 수 없는 실패 — 시간 초과 · 연결 끊김 · 게이트웨이 오류(502~504) ·
+    /// 응답을 읽지 못함(서버는 처리했을 수 있음). 앱이 요청을 취소한 경우는 뺀다.
     private static func isUncertainFailure(_ error: Error) -> Bool {
         if error is CancellationError || (error as? URLError)?.code == .cancelled { return false }
         guard let domainError = error as? DomainError else { return true }
         switch domainError {
-        case .timeout, .networkUnavailable: return true
+        case .timeout, .networkUnavailable, .dataParsingFailed, .unknown: return true
+        case let .serverError(_, statusCode, _): return (502...504).contains(statusCode ?? 0)
         default: return false
         }
     }
@@ -352,7 +359,8 @@ public struct NicknameSettingFeature: Sendable {
     private static func suggestsAlreadySignedUp(_ error: Error, sentNickname: String, uncertainNickname: String) -> Bool {
         switch error as? DomainError {
         case .apiError(code: .nicknameDuplicated, message: _)?: return sentNickname == uncertainNickname
-        case let .serverError(_, statusCode, _)?: return (statusCode ?? 0) >= 500
+        // 게이트웨이 오류(502~504)는 가입이 안 됐을 수도 있어 '이미 가입됨'으로 단정하지 않는다.
+        case let .serverError(_, statusCode, _)?: return statusCode == 500
         default: return false
         }
     }
