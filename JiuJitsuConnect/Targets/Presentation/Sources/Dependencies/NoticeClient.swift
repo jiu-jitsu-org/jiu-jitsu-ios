@@ -40,7 +40,8 @@ extension NoticeClient: DependencyKey {
                 serviceEnabled: true,
                 communityEnabled: true,
                 marketingEnabled: false,
-                competitionEnabled: true
+                competitionEnabled: true,
+                balanceResultEnabled: true
             )
         },
         updateSetting: { update in
@@ -49,7 +50,8 @@ extension NoticeClient: DependencyKey {
                 serviceEnabled: update.serviceEnabled,
                 communityEnabled: update.communityEnabled,
                 marketingEnabled: update.marketingEnabled,
-                competitionEnabled: update.competitionEnabled ?? true
+                competitionEnabled: update.competitionEnabled ?? true,
+                balanceResultEnabled: update.balanceResultEnabled ?? true
             )
         }
     )

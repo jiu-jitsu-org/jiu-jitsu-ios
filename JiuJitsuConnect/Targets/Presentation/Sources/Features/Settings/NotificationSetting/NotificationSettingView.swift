@@ -35,7 +35,7 @@ public struct NotificationSettingView: View {
                             deviceNotificationBanner
                         }
 
-                        // 카테고리별 토글 (우선순위: 보안 > 공지 > 커뮤니티 > 관심 대회 > 마케팅)
+                        // 카테고리별 토글 (우선순위: 보안 > 공지 > 커뮤니티 > 밸런스 게임 결과 > 관심 대회 > 마케팅)
                         // 마케팅은 정통망법상 옵트인 → 기본 false.
                         SettingsSection {
                             SettingsToggleRow(
@@ -61,13 +61,23 @@ public struct NotificationSettingView: View {
                             SettingsToggleRow(
                                 asset: Assets.Common.Icon.bell,
                                 text: "커뮤니티 활동 알림",
-                                // 서버가 이 스위치로 끄는 푸시: 새 댓글 · 답글 · 글 좋아요 · 댓글 좋아요(#393), 어제 투표한 밸런스 게임 결과(#502).
-                                // '언급' 알림은 없다.
-                                subtitle: "댓글, 답글, 좋아요, 밸런스 게임 결과",
+                                // 서버가 이 스위치로 끄는 푸시: 새 댓글 · 답글 · 글 좋아요 · 댓글 좋아요(#393).
+                                // '언급' 알림은 없다. 밸런스 게임 결과는 아래 스위치가 따로 맡는다(#511).
+                                subtitle: "댓글, 답글, 좋아요",
                                 isLoading: !store.isLoaded,
                                 isOn: Binding(
                                     get: { store.isCommunityNotificationEnabled },
                                     set: { store.send(.view(.communityNotificationToggled($0))) }
+                                )
+                            )
+                            SettingsToggleRow(
+                                asset: Assets.Common.Icon.bell,
+                                text: "밸런스 게임 결과 알림",
+                                subtitle: "투표한 판의 결과",
+                                isLoading: !store.isLoaded,
+                                isOn: Binding(
+                                    get: { store.isBalanceResultNotificationEnabled },
+                                    set: { store.send(.view(.balanceResultNotificationToggled($0))) }
                                 )
                             )
                             SettingsToggleRow(

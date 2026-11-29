@@ -37,7 +37,8 @@ public final class NoticeService: Sendable {
             serviceEnabled: setting.serviceEnabled,
             communityEnabled: setting.communityEnabled,
             marketingEnabled: setting.marketingEnabled,
-            competitionEnabled: setting.competitionEnabled
+            competitionEnabled: setting.competitionEnabled,
+            balanceResultEnabled: setting.balanceResultEnabled
         )
         let response: NoticeSettingResponseDTO = try await networkService.request(
             endpoint: NoticeEndpoint.updateSetting(request: request)
