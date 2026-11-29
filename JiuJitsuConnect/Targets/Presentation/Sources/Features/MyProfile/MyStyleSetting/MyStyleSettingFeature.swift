@@ -298,14 +298,15 @@ extension TechniqueType: StyleSelectable {
     }
     
     /// 작은 카드 배경색
+    /// 흰 글자(16pt 굵게)가 큰 글자 기준 3:1을 넘도록 스윕 · 이스케이프만 한 단계 진하게 했다(QA A6-10, 예전 #F769C4 · #F07613)
     public var smallCardColorHex: String {
         switch self {
         case .takedowns:
             return "#009DAE"
         case .sweeps:
-            return "#F769C4"
+            return "#F653BB"
         case .escapes:
-            return "#F07613"
+            return "#EA710F"
         case .guardPasses:
             return "#4F535B"
         }
