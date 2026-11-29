@@ -12,19 +12,23 @@ public struct NoticeSetting: Equatable, Sendable {
     public let marketingEnabled: Bool
     /// 관심 대회 마감 전날 알림(#281). 서버는 이 값이 켜진 사람에게만 대회 마감 알림을 보낸다.
     public let competitionEnabled: Bool
+    /// 밸런스 게임 결과 알림(#511). 커뮤니티 활동 알림과 따로 켜고 끈다.
+    public let balanceResultEnabled: Bool
 
     public init(
         securityEnabled: Bool,
         serviceEnabled: Bool,
         communityEnabled: Bool,
         marketingEnabled: Bool,
-        competitionEnabled: Bool
+        competitionEnabled: Bool,
+        balanceResultEnabled: Bool
     ) {
         self.securityEnabled = securityEnabled
         self.serviceEnabled = serviceEnabled
         self.communityEnabled = communityEnabled
         self.marketingEnabled = marketingEnabled
         self.competitionEnabled = competitionEnabled
+        self.balanceResultEnabled = balanceResultEnabled
     }
 }
 
@@ -36,6 +40,7 @@ public struct NoticeSettingUpdate: Equatable, Sendable {
     public let communityEnabled: Bool
     public let marketingEnabled: Bool
     public let competitionEnabled: Bool?
+    public let balanceResultEnabled: Bool
 
     /// - Parameter includesCompetition: false면 관심 대회 알림은 보내지 않는다(서버 값 유지).
     public init(_ setting: NoticeSetting, includesCompetition: Bool) {
@@ -44,5 +49,6 @@ public struct NoticeSettingUpdate: Equatable, Sendable {
         self.communityEnabled = setting.communityEnabled
         self.marketingEnabled = setting.marketingEnabled
         self.competitionEnabled = includesCompetition ? setting.competitionEnabled : nil
+        self.balanceResultEnabled = setting.balanceResultEnabled
     }
 }

@@ -31,6 +31,8 @@ public struct NotificationSettingFeature: Sendable {
         var isMarketingNotificationEnabled: Bool = false
         // 관심 대회 마감 전날 알림(#255, #281). 서버 기본값과 같이 꺼짐.
         var isCompetitionAlertEnabled: Bool = false
+        // 밸런스 게임 결과 알림(#511). 서버 기본값과 같이 켜짐.
+        var isBalanceResultNotificationEnabled: Bool = true
 
         // 서버에 반영된 것으로 확인된 마지막 값. 저장 실패 시 토글을 이 값으로 되돌린다.
         var lastSavedSetting: NoticeSetting?
@@ -73,7 +75,8 @@ public struct NotificationSettingFeature: Sendable {
                 serviceEnabled: isServiceNoticeNotificationEnabled,
                 communityEnabled: isCommunityNotificationEnabled,
                 marketingEnabled: isMarketingNotificationEnabled,
-                competitionEnabled: isCompetitionAlertEnabled
+                competitionEnabled: isCompetitionAlertEnabled,
+                balanceResultEnabled: isBalanceResultNotificationEnabled
             )
         }
     }
@@ -96,6 +99,7 @@ public struct NotificationSettingFeature: Sendable {
             case communityNotificationToggled(Bool)
             case marketingNotificationToggled(Bool)
             case competitionAlertToggled(Bool)
+            case balanceResultNotificationToggled(Bool)
             case toastButtonTapped(ToastState.Action)
         }
 
@@ -208,6 +212,11 @@ public struct NotificationSettingFeature: Sendable {
                 state.isCompetitionAlertEnabled = isOn
                 return .send(.internal(.triggerUpdateSetting))
 
+            case let .view(.balanceResultNotificationToggled(isOn)):
+                guard state.isLoaded else { return .none }
+                state.isBalanceResultNotificationEnabled = isOn
+                return .send(.internal(.triggerUpdateSetting))
+
             // MARK: - Internal Actions
 
             case .internal(.triggerUpdateSetting):
@@ -241,7 +250,8 @@ public struct NotificationSettingFeature: Sendable {
                         serviceEnabled: lastSaved.serviceEnabled,
                         communityEnabled: lastSaved.communityEnabled,
                         marketingEnabled: lastSaved.marketingEnabled,
-                        competitionEnabled: setting.competitionEnabled
+                        competitionEnabled: setting.competitionEnabled,
+                        balanceResultEnabled: lastSaved.balanceResultEnabled
                     )
                     return .none
                 }
@@ -350,5 +360,6 @@ private extension NotificationSettingFeature.State {
         isCommunityNotificationEnabled = setting.communityEnabled
         isMarketingNotificationEnabled = setting.marketingEnabled
         isCompetitionAlertEnabled = setting.competitionEnabled
+        isBalanceResultNotificationEnabled = setting.balanceResultEnabled
     }
 }

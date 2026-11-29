@@ -76,6 +76,7 @@ extension AppFeature.Analytics {
             (.security, baseline.securityEnabled, update.securityEnabled),
             (.service, baseline.serviceEnabled, update.serviceEnabled),
             (.community, baseline.communityEnabled, update.communityEnabled),
+            (.balanceResult, baseline.balanceResultEnabled, update.balanceResultEnabled),
             (.competition, baseline.competitionEnabled, update.competitionEnabled),
             (.marketing, baseline.marketingEnabled, update.marketingEnabled)
         ]
