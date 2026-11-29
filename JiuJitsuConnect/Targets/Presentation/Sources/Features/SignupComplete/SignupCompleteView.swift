@@ -51,11 +51,15 @@ public struct SignupCompleteView: View {
                         .font(.pretendard.display1)
                         .foregroundStyle(Color.component.cta.primary.bg)
                     
+                    // 넓은 글자 닉네임도 '님!'이 따로 떨어지지 않게 한 줄로 두고 조금 줄인다 — MY 헤더 닉네임과 같은 0.8(QA R-5)
                     Text("\(store.authInfo.userInfo?.nickname ?? "사용자")님!")
                         .font(.pretendard.display1)
                         .foregroundStyle(Color.component.textfieldDisplay.default.title)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
                 .padding(.top, 116)
+                .padding(.horizontal, 20)
                 
                 // 공간 채우기 (버튼 자리 침범 방지용이나 레이아웃 유지를 위해)
                 Spacer()
