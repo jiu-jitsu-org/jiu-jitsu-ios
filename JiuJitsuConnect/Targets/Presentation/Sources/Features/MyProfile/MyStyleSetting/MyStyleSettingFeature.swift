@@ -263,7 +263,7 @@ extension TechniqueType: StyleSelectable {
         case .sweeps:
             return "지금 네가 보는 천장, 곧 네 등이 마주할 매트가 될 거다. 세상이 뒤집히는 기분을 즐겨보라고."
         case .escapes:
-            return "계속 그렇게 힘을 낭비해. 네가 헛된 그림자에 매달려 있을 때,\n난 이미 사라지고 없을 걸?"
+            return "계속 그렇게 힘을 낭비해. 네가 헛된 그림자에 매달려 있을 때,\n난 이미 사라지고 없을걸?"
         case .guardPasses:
             return "계속 막아봐.\n네 다리는 고작 두 개뿐이지만,\n내가 뚫을 패스는 무한하거든."
         }

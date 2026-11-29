@@ -117,7 +117,7 @@ private extension MyAcademySettingView {
     
     var ctaButtonSection: some View {
         CTAButton(
-            title: "확인",
+            title: "저장",
             type: .blue,
             style: .keypad,
             height: 56,

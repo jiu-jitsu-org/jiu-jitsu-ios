@@ -309,7 +309,8 @@ public struct MyStyleSettingView: View {
             store.send(.view(.resetButtonTapped))
         } label: {
             // 툴바가 정해 주는 폭이 글자보다 좁아 '나중에 ...'로 잘렸다(#471). 글자 폭만큼은 차지하게 한다
-            Text("나중에 하기")
+            // 다른 화면의 미루기 버튼(알림 · 벨트 묻기 · 업데이트)과 같은 말로 쓴다(QA A7-13)
+            Text("나중에")
                 .font(Font.pretendard.buttonS)
                 .foregroundStyle(StageMetrics.dimmedText)
                 .lineLimit(1)

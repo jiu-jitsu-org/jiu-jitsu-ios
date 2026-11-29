@@ -17,7 +17,7 @@ struct CompetitionResultView: View {
     // MARK: - View Components
 
     private var titleSection: some View {
-        Text("결과는 어떠했나요?")
+        Text("결과는 어땠나요?")
             .font(Font.pretendard.display1)
             .foregroundStyle(Color.component.textfieldDisplay.focus.title)
             .frame(maxWidth: .infinity, alignment: .center)

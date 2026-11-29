@@ -67,7 +67,7 @@ public struct AnalyticsSettingView: View {
             Button {
                 store.send(.view(.privacyPolicyTapped))
             } label: {
-                Text("개인정보 처리 방침 보기")
+                Text("개인정보 처리방침 보기")
                     .underline()
                     // 글자 링크라 눌림 영역이 작다 — 높이를 44pt까지 넓힌다
                     .frame(minHeight: 44, alignment: .leading)

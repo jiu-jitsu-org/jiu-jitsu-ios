@@ -513,7 +513,7 @@ private struct NicknameEditRow: View {
             }
             .buttonStyle(.plain)
             // 뱃지는 그림뿐이라 라벨에 인증 여부를 넣는다.
-            .accessibilityLabel(isOwner ? "\(nickname), 관장·사범 인증, 닉네임 수정" : "\(nickname), 닉네임 수정")
+            .accessibilityLabel(isOwner ? "\(nickname), 관장 사범 인증, 닉네임 수정" : "\(nickname), 닉네임 수정")
         }
         .frame(height: height)
         .padding(.horizontal, 20)

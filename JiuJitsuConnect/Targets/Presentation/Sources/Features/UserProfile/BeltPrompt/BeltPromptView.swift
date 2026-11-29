@@ -49,7 +49,7 @@ public struct BeltPromptView: View {
                 .font(Font.pretendard.title2)
                 .foregroundStyle(Color.component.sectionHeader.title)
 
-            Text(store.hasSaveError ? "저장하지 못했어요. 다시 눌러 주세요." : "프로필과 글 옆에 함께 보여요")
+            Text(store.hasSaveError ? "저장하지 못했어요. 다시 눌러 주세요" : "프로필과 글 옆에 함께 보여요")
                 .font(Font.pretendard.bodyS)
                 .foregroundStyle(Color.component.sectionHeader.subTitle)
         }

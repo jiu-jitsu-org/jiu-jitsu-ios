@@ -607,7 +607,7 @@ public struct MyProfileFeature: Sendable {
                 state.profileSaveGeneration += 1
                 // 열린 웹뷰도 새 닉네임을 쓰게 알린다(QA A2-4 — 웹이 닉네임까지 다시 읽는 건 jiu-jitsu-frontend 쪽 일).
                 return .merge(
-                    .send(.internal(.showToast(.init(message: "닉네임 수정을 완료했어요", status: .success)))),
+                    .send(.internal(.showToast(.init(message: "닉네임을 수정했어요", status: .success)))),
                     .send(.delegate(.profileUpdated))
                 )
                 
@@ -712,7 +712,7 @@ public struct MyProfileFeature: Sendable {
             case let .internal(.saveBeltInfoOnly(rank, stripe)):
                 guard !state.isLoadingProfile else { return Self.savingInProgressToast() }
                 guard let profile = state.communityProfile else {
-                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러올 수 없어요", status: .error))))
+                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러오지 못했어요", status: .error))))
                 }
                 
                 Log.trace("벨트 수정 - 기존: \(profile.beltRank?.displayName ?? "없음") \(profile.beltStripe?.displayName ?? ""), 새로운: \(rank.displayName) \(stripe.displayName)", category: .debug, level: .info)
@@ -770,7 +770,7 @@ public struct MyProfileFeature: Sendable {
 
             case let .internal(.savePosition(best, favorite, mode)):
                 guard let profile = state.communityProfile else {
-                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러올 수 없어요", status: .error))))
+                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러오지 못했어요", status: .error))))
                 }
 
                 let updatedProfile = profile.updatingPosition(best: best, favorite: favorite)
@@ -791,7 +791,7 @@ public struct MyProfileFeature: Sendable {
 
             case let .internal(.saveSubmission(best, favorite, mode)):
                 guard let profile = state.communityProfile else {
-                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러올 수 없어요", status: .error))))
+                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러오지 못했어요", status: .error))))
                 }
 
                 let updatedProfile = profile.updatingSubmission(best: best, favorite: favorite)
@@ -812,7 +812,7 @@ public struct MyProfileFeature: Sendable {
 
             case let .internal(.saveTechnique(best, favorite, mode)):
                 guard let profile = state.communityProfile else {
-                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러올 수 없어요", status: .error))))
+                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러오지 못했어요", status: .error))))
                 }
 
                 let updatedProfile = profile.updatingTechnique(best: best, favorite: favorite)
@@ -921,23 +921,23 @@ public struct MyProfileFeature: Sendable {
                 let message: String
                 if previousProfile?.beltRank == nil && updatedProfile.beltRank != nil {
                     // 최초 벨트 설정
-                    message = "벨트 정보 입력을 완료했어요"
+                    message = "벨트를 저장했어요"
                 } else if previousProfile?.academyName == nil && updatedProfile.academyName != nil {
                     // 도장 정보 추가
-                    message = "도장 정보 입력을 완료했어요"
+                    message = "도장 정보를 저장했어요"
                 } else if previousProfile?.academyName != nil && updatedProfile.academyName == nil {
                     // 도장 정보 삭제
                     message = "도장 정보를 삭제했어요"
                 } else if previousProfile?.beltRank != updatedProfile.beltRank ||
                          previousProfile?.beltStripe != updatedProfile.beltStripe {
                     // 벨트 정보 수정
-                    message = "벨트 정보 수정을 완료했어요"
+                    message = "벨트를 수정했어요"
                 } else if previousProfile?.academyName != updatedProfile.academyName {
-                    // 도장 이름 수정 — 다른 섹션 문구('벨트 정보 수정을 완료했어요')와 같은 꼴(QA A2-13)
-                    message = "도장 정보 수정을 완료했어요"
+                    // 도장 이름 수정 — 다른 섹션 문구('벨트를 수정했어요')와 같은 꼴(QA A2-13 · A7-12)
+                    message = "도장 정보를 수정했어요"
                 } else {
                     // 기타
-                    message = "프로필 수정을 완료했어요"
+                    message = "프로필을 수정했어요"
                 }
                 
                 return .merge(
@@ -1113,7 +1113,7 @@ public struct MyProfileFeature: Sendable {
             case let .destination(.presented(.competitionInfo(.delegate(.didFinishAdding(competition))))):
                 guard state.communityProfile != nil else {
                     state.destination = nil
-                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러올 수 없어요", status: .error))))
+                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러오지 못했어요", status: .error))))
                 }
                 Log.trace(
                     "대회 추가 요청: \(competition.competitionYear) \(competition.competitionName) \(competition.competitionRank.displayName)",
@@ -1139,7 +1139,7 @@ public struct MyProfileFeature: Sendable {
             case let .destination(.presented(.competitionInfo(.delegate(.didFinishEditing(original, updated))))):
                 guard state.communityProfile != nil else {
                     state.destination = nil
-                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러올 수 없어요", status: .error))))
+                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러오지 못했어요", status: .error))))
                 }
                 Log.trace(
                     "대회 수정 요청: \(original.competitionName) → \(updated.competitionName)",
@@ -1171,7 +1171,7 @@ public struct MyProfileFeature: Sendable {
             case let .destination(.presented(.competitionInfo(.delegate(.didDelete(competition))))):
                 guard let profile = state.communityProfile else {
                     state.destination = nil
-                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러올 수 없어요", status: .error))))
+                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러오지 못했어요", status: .error))))
                 }
                 state.destination = nil
                 return deleteCompetitions([competition], from: profile, state: &state)
@@ -1180,7 +1180,7 @@ public struct MyProfileFeature: Sendable {
                 // 앞선 저장이 끝나기 전에 목록 전체를 다시 저장하면 그 저장을 덮어쓴다.
                 guard !state.isLoadingProfile else { return Self.savingInProgressToast() }
                 guard let profile = state.communityProfile else {
-                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러올 수 없어요", status: .error))))
+                    return .send(.internal(.showToast(.init(message: "프로필 정보를 불러오지 못했어요", status: .error))))
                 }
                 return deleteCompetitions(entries, from: profile, state: &state)
 
@@ -1521,7 +1521,7 @@ public struct MyProfileFeature: Sendable {
                 state.sheet = nil
                 guard let profile = state.userProfile else {
                     return .send(.internal(.showToast(.init(
-                        message: "프로필 정보를 불러올 수 없어요", status: .error
+                        message: "프로필 정보를 불러오지 못했어요", status: .error
                     ))))
                 }
                 // 삭제는 DELETE /api/image/{id} 사용 — 현재 이미지의 서버 파일 id가 필요하다.
@@ -1529,7 +1529,7 @@ public struct MyProfileFeature: Sendable {
                 guard let imageFileId = profile.profileImageFileId else {
                     Log.trace("프로필 이미지 - 삭제 불가(파일 id 없음)", category: .network, level: .error)
                     return .send(.internal(.showToast(.init(
-                        message: "이미지 정보를 불러올 수 없어 삭제하지 못했어요", status: .error
+                        message: "사진 정보를 불러오지 못해 삭제하지 못했어요", status: .error
                     ))))
                 }
                 let updatedProfile = profile.updatingProfileImage(url: nil, fileId: nil)
@@ -1634,7 +1634,7 @@ public struct MyProfileFeature: Sendable {
                 state.pendingImagePurpose = nil
                 guard state.userProfile != nil else {
                     return .send(.internal(.showToast(.init(
-                        message: "프로필 정보를 불러올 수 없어요", status: .error
+                        message: "프로필 정보를 불러오지 못했어요", status: .error
                     ))))
                 }
                 state.isUploadingProfileImage = true
@@ -1666,7 +1666,7 @@ public struct MyProfileFeature: Sendable {
                     state.isUploadingProfileImage = false
                     state.pendingProfileImageData = nil
                     return .send(.internal(.showToast(.init(
-                        message: "프로필 정보를 불러올 수 없어요", status: .error
+                        message: "프로필 정보를 불러오지 못했어요", status: .error
                     ))))
                 }
                 // 헤더 표시는 등록된 이미지 URL을, BE 반영·이후 삭제는 발급된 id를 사용한다.
@@ -1756,8 +1756,8 @@ public struct MyProfileFeature: Sendable {
                 }
                 // 업로드/삭제 동일 핸들러로 통합 — profileImageUrl 유무로 토스트 문구 분기
                 let message = updatedProfile.profileImageUrl == nil
-                    ? "프로필 이미지를 삭제했어요"
-                    : "프로필 이미지를 변경했어요"
+                    ? "프로필 사진을 삭제했어요"
+                    : "프로필 사진을 바꿨어요"
                 // 열린 웹뷰도 새 사진을 쓰게 알린다(QA A2-4 — 웹이 사진까지 다시 읽는 건 jiu-jitsu-frontend 쪽 일).
                 return .merge(
                     .send(.internal(.showToast(.init(message: message, status: .success)))),
@@ -1904,7 +1904,7 @@ public struct MyProfileFeature: Sendable {
     }
 
     private static func profileUnavailableToast() -> Effect<Action> {
-        .send(.internal(.showToast(.init(message: "프로필 정보를 불러올 수 없어요", status: .error))))
+        .send(.internal(.showToast(.init(message: "프로필 정보를 불러오지 못했어요", status: .error))))
     }
 
     /// 고르는 화면에서 받은 값이 지금 프로필과 같은가 — 같으면 저장할 게 없다(QA A6-9)

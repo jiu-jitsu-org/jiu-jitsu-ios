@@ -92,7 +92,7 @@ public struct TermsWebViewView: View {
                 isWebViewReady = false
                 reloadToken += 1
             } label: {
-                AppButtonConfiguration(title: "재시도", size: .medium)
+                AppButtonConfiguration(title: "다시 시도", size: .medium)
             }
             .appButtonStyle(.neutral, size: .medium)
             .frame(height: 38)

@@ -149,7 +149,7 @@ public struct UserProfileView: View {
             Button {
                 store.send(.view(.retryTapped))
             } label: {
-                AppButtonConfiguration(title: "재시도", size: .medium)
+                AppButtonConfiguration(title: "다시 시도", size: .medium)
             }
             .appButtonStyle(.neutral, size: .medium)
             .frame(height: 38)
@@ -273,7 +273,7 @@ private struct UserProfileHeaderView: View {
             .padding(.top, 10)
             .accessibilityElement(children: .ignore)
             // 뱃지는 그림뿐이라 라벨에 인증 여부를 넣는다(MY 닉네임 줄과 같게).
-            .accessibilityLabel(isOwner ? "\(nickname), 관장·사범 인증" : nickname)
+            .accessibilityLabel(isOwner ? "\(nickname), 관장 사범 인증" : nickname)
 
             if let academyName {
                 Text(academyName)

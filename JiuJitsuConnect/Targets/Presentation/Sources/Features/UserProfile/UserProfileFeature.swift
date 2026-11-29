@@ -36,7 +36,7 @@ public struct UserProfileFeature: Sendable {
         .init(value: "ABUSE", label: "욕설 및 비방", allowsCustomText: false),
         .init(value: "SPAM", label: "광고 및 홍보", allowsCustomText: false),
         .init(value: "ADULT", label: "음란 또는 부적절한 콘텐츠", allowsCustomText: false),
-        .init(value: "INCITEMENT", label: "분쟁유도", allowsCustomText: false),
+        .init(value: "INCITEMENT", label: "분쟁 유도", allowsCustomText: false),
         .init(value: "HARASSMENT", label: "혐오 및 괴롭힘", allowsCustomText: false),
         .init(value: "RIGHTS_VIOLATION", label: "개인정보 노출 및 권리 침해", allowsCustomText: false),
         .init(value: "ILLEGAL_FILMING", label: "불법촬영물", allowsCustomText: false),
@@ -225,7 +225,7 @@ public struct UserProfileFeature: Sendable {
                 state.menuDialog = ConfirmDialogPayload(
                     requestId: MenuDialog.blockAfterReport.rawValue,
                     title: "신고했어요",
-                    message: "\(profile.nickname)님을 차단할까요? 차단하면 해당 유저의 글과 댓글이 보이지 않아요.",
+                    message: "\(profile.nickname)님을 차단할까요? 차단하면 이 회원의 글과 댓글이 보이지 않아요.",
                     confirmText: "차단",
                     cancelText: "괜찮아요",
                     destructive: true,
@@ -247,7 +247,7 @@ public struct UserProfileFeature: Sendable {
                     requestId: MenuDialog.block.rawValue,
                     title: "\(profile.nickname)님 차단",
                     titleParts: .init(truncatable: profile.nickname, suffix: "님 차단"),
-                    message: "차단하면 해당 유저의 글과 댓글이 보이지 않아요.",
+                    message: "차단하면 이 회원의 글과 댓글이 보이지 않아요.",
                     confirmText: "차단",
                     cancelText: nil,
                     destructive: true,
@@ -277,17 +277,17 @@ public struct UserProfileFeature: Sendable {
                 state.isMenuRequestInFlight = false
                 // 결과가 차단일 때만 차단 완료로 안내한다(웹과 같음)
                 guard isBlocked else {
-                    return showToast("유저를 차단하지 못했어요", status: .error)
+                    return showToast("회원을 차단하지 못했어요", status: .error)
                 }
                 state.isBlocked = true
                 return .merge(
-                    showToast(afterReport ? "신고하고 차단했어요" : "유저를 차단했어요", status: .success),
+                    showToast(afterReport ? "신고하고 차단했어요" : "회원을 차단했어요", status: .success),
                     .send(.delegate(.blockChanged(userId: state.userId, blocked: true)))
                 )
 
             case let .internal(.blockResponse(_, .failure(error))):
                 state.isMenuRequestInFlight = false
-                return showMenuFailure("유저를 차단하지 못했어요", error: error)
+                return showMenuFailure("회원을 차단하지 못했어요", error: error)
 
             case .view(.unblockMenuTapped):
                 guard state.showsMenu, !state.isMenuRequestInFlight, state.isBlocked == true else { return .none }
