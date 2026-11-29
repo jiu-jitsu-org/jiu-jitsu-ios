@@ -11,7 +11,7 @@ import DesignSystem
 /// 스타일 선택 전 기본 상태 카드
 ///
 /// 사용자가 아직 스타일을 선택하지 않았을 때 표시되는 큰 카드입니다.
-/// "+" 아이콘과 "선택하기" 텍스트를 표시합니다.
+/// "+" 아이콘과 "선택하기" 텍스트를 표시하고, 누르면 `onTap`을 부릅니다.
 struct EmptySelectionCard: View {
     let onTap: () -> Void
     
@@ -47,6 +47,14 @@ struct EmptySelectionCard: View {
         }
         .frame(width: 262, height: 394)
         .cornerRadius(StyleCardMetrics.cornerRadius)
+        // '선택하기'라고 쓴 카드라 누르면 고르게 한다(QA A6-5)
+        .contentShape(RoundedRectangle(cornerRadius: StyleCardMetrics.cornerRadius))
+        .onTapGesture(perform: onTap)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("선택하기")
+        .accessibilityHint("아래 줄 첫 번째 카드를 골라요")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onTap() }
     }
 }
 
@@ -68,9 +76,6 @@ struct EmptySelectionCard: View {
                     .font(.pretendard.bodyM)
                 
                 EmptySelectionCard {
-                    tapCount += 1
-                }
-                .onTapGesture {
                     tapCount += 1
                 }
             }

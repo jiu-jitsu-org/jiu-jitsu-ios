@@ -428,6 +428,8 @@ public struct MyStyleSettingFeature: Sendable {
         
         public enum ViewAction: Sendable {
             case styleCardTapped(any StyleSelectable)
+            /// 아래 줄 '없음' — 고른 것을 푼다
+            case noneCardTapped
             case toastSwiped
             case completeButtonTapped
             case backButtonTapped
@@ -453,17 +455,25 @@ public struct MyStyleSettingFeature: Sendable {
         Reduce { state, action in
             switch action {
             case let .view(.styleCardTapped(style)):
-                // 같은 카드를 다시 누르면 선택 해제
+                // 고른 카드를 다시 눌러도 풀지 않는다 — 연타에 고른 것이 풀려 '없음'으로 저장되지 않게. 풀기는 '없음' 카드로만(QA A6-5).
                 switch state.settingType {
                 case .position:
                     guard let position = style as? PositionType else { return .none }
-                    state.selectedFavoritePosition = state.selectedFavoritePosition == position ? nil : position
+                    state.selectedFavoritePosition = position
                 case .submission:
                     guard let submission = style as? SubmissionType else { return .none }
-                    state.selectedFavoriteSubmission = state.selectedFavoriteSubmission == submission ? nil : submission
+                    state.selectedFavoriteSubmission = submission
                 case .technique:
                     guard let technique = style as? TechniqueType else { return .none }
-                    state.selectedFavoriteTechnique = state.selectedFavoriteTechnique == technique ? nil : technique
+                    state.selectedFavoriteTechnique = technique
+                }
+                return .none
+
+            case .view(.noneCardTapped):
+                switch state.settingType {
+                case .position: state.selectedFavoritePosition = nil
+                case .submission: state.selectedFavoriteSubmission = nil
+                case .technique: state.selectedFavoriteTechnique = nil
                 }
                 return .none
                 

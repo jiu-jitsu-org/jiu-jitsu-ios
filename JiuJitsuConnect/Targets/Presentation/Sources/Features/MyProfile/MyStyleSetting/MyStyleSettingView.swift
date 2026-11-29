@@ -73,6 +73,10 @@ public struct MyStyleSettingView: View {
         static let background = Color(hex: "#1E1E1E")
         static let dimmedText = Color.white.opacity(0.6)
         static let cardSize = CGSize(width: 262, height: 394)
+        static let topSpacing: CGFloat = 26
+        static let cardToLineSpacing: CGFloat = 29
+        /// 아래 고르는 줄 높이(`selectedStylesPreview`)
+        static let lineHeight: CGFloat = 120
         static let lightDuration: Double = 0.7
         /// 조명이 켜지기 전 카드는 어둠 속에 있다
         static let unlitBrightness: Double = -0.35
@@ -153,12 +157,12 @@ public struct MyStyleSettingView: View {
                 // 특기/최애 탭이 빠져(#118) 남는 높이는 카드 위아래로 나눠, 고르는 줄은
                 // 탭이 있던 때처럼 완료 버튼 바로 위에 붙인다.
                 VStack(spacing: 0) {
-                    Spacer(minLength: 26)
+                    Spacer(minLength: StageMetrics.topSpacing)
 
                     // 메인 카드
-                    styleCardsView
+                    styleCardsView(scale: cardScale(availableHeight: proxy.size.height))
 
-                    Spacer(minLength: 29)
+                    Spacer(minLength: StageMetrics.cardToLineSpacing)
 
                     // 선택 가능한 스타일 미리보기 (스크롤뷰 내부)
                     selectedStylesPreview
@@ -172,7 +176,16 @@ public struct MyStyleSettingView: View {
         .scrollEdgeEffectStyle(.soft, for: .bottom) // 하단 부드러운 페이드
     }
     
-    private var styleCardsView: some View {
+    /// 키가 낮은 화면(iPhone SE)에선 큰 카드를 줄여 아래 고르는 줄이 완료 버튼 뒤로 숨지 않게 한다(QA R-4).
+    /// 카드 그림은 그대로 두고 크기만 비율대로 줄인다.
+    private func cardScale(availableHeight: CGFloat) -> CGFloat {
+        let fixedHeight = StageMetrics.topSpacing + StageMetrics.cardToLineSpacing + StageMetrics.lineHeight
+        let cardHeight = availableHeight - fixedHeight
+        guard cardHeight > 0 else { return 1 }
+        return min(1, cardHeight / StageMetrics.cardSize.height)
+    }
+
+    private func styleCardsView(scale: CGFloat) -> some View {
         let currentStyle = store.selectedFavoriteStyle
 
         // 바꿀 때 이전 카드와 새 카드가 잠깐 겹쳐 지나가도록 ZStack에 둔다
@@ -193,10 +206,11 @@ public struct MyStyleSettingView: View {
                 .id("\(store.settingType.title)-\(style.id)")
                 .transition(cardSwapTransition)
             } else {
-                // "없음"이 선택된 상태 - EmptySelectionCard 표시
+                // 아무것도 안 골랐을 때 — '선택하기'를 누르면 아래 줄 첫 카드를 고른다(QA A6-5)
                 EmptySelectionCard(
                     onTap: {
-                        // 탭 동작 없음 (이미 선택된 상태)
+                        guard let first = store.availableStyles.first else { return }
+                        styleTapped(first)
                     }
                 )
                 .transition(cardSwapTransition)
@@ -209,6 +223,8 @@ public struct MyStyleSettingView: View {
                 .opacity(isRevealed && currentStyle != nil ? 1 : 0)
                 .animation(lightAnimation, value: currentStyle == nil)
         }
+        .scaleEffect(scale)
+        .frame(height: StageMetrics.cardSize.height * scale)
     }
 
     // MARK: - Card Swap
@@ -227,17 +243,18 @@ public struct MyStyleSettingView: View {
         )
     }
 
-    /// 아래 줄에서 카드를 눌렀을 때
-    private func styleTapped(_ style: any StyleSelectable) {
-        // 고른 카드를 다시 누르면 선택이 풀려 맨 앞 '없음'으로 간다
+    /// 아래 줄에서 카드를 눌렀을 때. `nil`은 '없음'.
+    /// 고른 카드를 다시 누르면 아무 일도 없다 — 연타에 고른 것이 풀리지 않게, 풀기는 '없음'으로만(QA A6-5).
+    private func styleTapped(_ style: (any StyleSelectable)?) {
         let current = store.selectedFavoriteStyle
-        let next: (any StyleSelectable)? = current?.id == style.id ? nil : style
+        guard current?.id != style?.id else { return }
+        let action: MyStyleSettingFeature.Action = style.map { .view(.styleCardTapped($0)) } ?? .view(.noneCardTapped)
         guard !reduceMotion else {
-            store.send(.view(.styleCardTapped(style)))
+            store.send(action)
             return
         }
-        swapDirection.value = lineIndex(of: next) >= lineIndex(of: current) ? 1 : -1
-        store.send(.view(.styleCardTapped(style)), animation: StageMetrics.swapAnimation)
+        swapDirection.value = lineIndex(of: style) >= lineIndex(of: current) ? 1 : -1
+        store.send(action, animation: StageMetrics.swapAnimation)
     }
 
     /// 아래 줄에서의 자리. '없음'이 맨 앞(-1)이다.
@@ -377,10 +394,10 @@ public struct MyStyleSettingView: View {
                     .frame(maxWidth: .infinity) // 전체 너비 사용
                 }
             }
-            .frame(height: 120)  // 컨테이너 높이 120 고정
+            .frame(height: StageMetrics.lineHeight)  // 컨테이너 높이 120 고정
             .frame(maxWidth: .infinity)  // 컨테이너 좌우 여백 없음
         }
-        .frame(height: 120)  // GeometryReader에 높이 제약 설정
+        .frame(height: StageMetrics.lineHeight)  // GeometryReader에 높이 제약 설정
     }
     
     /// 스크롤이 필요한지 계산
@@ -402,11 +419,9 @@ public struct MyStyleSettingView: View {
         store.selectedFavoriteStyle?.id == style.id
     }
 
-    /// '없음' 카드 — 고른 것이 있으면 그 카드를 다시 누른 것처럼 풀어 준다
+    /// '없음' 카드 — 고른 것을 푼다
     private func noneCardTapped() {
-        if let currentStyle = store.selectedFavoriteStyle {
-            styleTapped(currentStyle)
-        }
+        styleTapped(nil)
     }
 }
 
