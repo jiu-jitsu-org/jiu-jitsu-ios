@@ -108,6 +108,8 @@ struct CompetitionDoneView: View {
                 recordLine(record.divisionResultText)
             }
         }
+        // 줄을 나눠도 보이스오버는 대회 이름과 부문을 한 번에 읽는다.
+        .accessibilityElement(children: .combine)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 20)
     }
