@@ -459,6 +459,8 @@ public struct MyStyleSettingFeature: Sendable {
             switch action {
             case let .view(.styleCardTapped(style)):
                 // 고른 카드를 다시 눌러도 풀지 않는다 — 연타에 고른 것이 풀려 '없음'으로 저장되지 않게. 풀기는 '없음' 카드로만(QA A6-5).
+                // 저장 중엔 고른 것을 바꾸지 않는다 — 응답이 오면 화면이 닫히거나 넘어가 바꾼 값이 저장되지 않은 채 사라진다.
+                guard !state.isSaving else { return .none }
                 switch state.settingType {
                 case .position:
                     guard let position = style as? PositionType else { return .none }
@@ -473,6 +475,7 @@ public struct MyStyleSettingFeature: Sendable {
                 return .none
 
             case .view(.noneCardTapped):
+                guard !state.isSaving else { return .none }
                 switch state.settingType {
                 case .position: state.selectedFavoritePosition = nil
                 case .submission: state.selectedFavoriteSubmission = nil
