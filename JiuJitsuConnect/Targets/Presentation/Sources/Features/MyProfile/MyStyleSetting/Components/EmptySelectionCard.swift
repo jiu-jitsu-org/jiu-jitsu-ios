@@ -12,6 +12,7 @@ import DesignSystem
 ///
 /// 사용자가 아직 스타일을 선택하지 않았을 때 표시되는 큰 카드입니다.
 /// "+" 아이콘과 "선택하기" 텍스트를 표시하고, 누르면 `onTap`을 부릅니다.
+/// 누른다고 고르지는 않습니다 — 화면이 아래 고르는 줄을 잠깐 강조합니다(QA A6-5).
 struct EmptySelectionCard: View {
     let onTap: () -> Void
     
@@ -47,12 +48,12 @@ struct EmptySelectionCard: View {
         }
         .frame(width: 262, height: 394)
         .cornerRadius(StyleCardMetrics.cornerRadius)
-        // '선택하기'라고 쓴 카드라 누르면 고르게 한다(QA A6-5)
+        // '선택하기'라고 쓴 카드라 누르면 고르는 곳(아래 줄)을 알려 준다(QA A6-5)
         .contentShape(RoundedRectangle(cornerRadius: StyleCardMetrics.cornerRadius))
         .onTapGesture(perform: onTap)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("선택하기")
-        .accessibilityHint("아래 줄 첫 번째 카드를 골라요")
+        .accessibilityHint("아래 줄에서 카드를 골라요")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onTap() }
     }
