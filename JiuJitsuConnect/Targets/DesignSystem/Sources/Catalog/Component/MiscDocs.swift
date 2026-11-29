@@ -41,7 +41,7 @@ struct SheetPickerDoc: View {
         CatalogDoc(
             group: .component,
             title: "시트 피커",
-            summary: "목록을 위아래로 굴려 값 하나를 고른다. 대회 연도·결과·띠를 고르는 화면에서 쓴다. 고른 값은 부르는 쪽이 들고 있는다(onSelect).",
+            summary: "목록을 위아래로 굴려 값 하나를 고른다. 대회 연도·결과·벨트를 고르는 화면에서 쓴다. 고른 값은 부르는 쪽이 들고 있는다(onSelect).",
             chips: ["쓰는 곳 7(5화면)", "모양 2", "2026-11-16 기준"]
         ) {
             CatalogSection(title: "변형", note: "standard 는 3줄, wheel 은 5줄이 보인다. 굴려 본다.") {
@@ -68,7 +68,7 @@ struct SheetPickerDoc: View {
                 }
             }
 
-            CatalogSection(title: "아이콘 붙이기", note: "대회 띠 고르기처럼 고른 줄만 아이콘을 크게 바꿀 수 있다(iconView).") {
+            CatalogSection(title: "아이콘 붙이기", note: "대회 벨트 고르기처럼 고른 줄만 아이콘을 크게 바꿀 수 있다(iconView).") {
                 CatalogPlate {
                     SheetPickerView(
                         items: BeltOption.allCases,
@@ -86,7 +86,7 @@ struct SheetPickerDoc: View {
 
             CatalogSection(title: "가이드라인") {
                 CatalogGuideline(
-                    goodText: "값이 차례로 이어질 때(연도·체급·띠) 쓴다. 지금 값을 가운데 두고 앞뒤를 흐리게 보여 준다.",
+                    goodText: "값이 차례로 이어질 때(연도·체급·벨트) 쓴다. 지금 값을 가운데 두고 앞뒤를 흐리게 보여 준다.",
                     badText: "순서가 없는 항목(신고 사유 등)을 굴려 고르게 하지 않는다. 고르기 시트를 쓴다."
                 ) {
                     Text("2024 · 2025 · 2026")
@@ -148,7 +148,7 @@ struct LottieDoc: View {
                     goodText: "축하처럼 한 번 크게 기뻐할 때만 쓴다.",
                     badText: "목록·버튼처럼 자주 보는 곳에 반복 재생으로 두지 않는다."
                 ) {
-                    Text("띠 승급 축하")
+                    Text("벨트 승급 축하")
                         .font(.pretendard.bodyS)
                         .foregroundStyle(Color.semantic.text.primary)
                 } bad: {
@@ -172,8 +172,8 @@ struct BeltCharacterDoc: View {
     var body: some View {
         CatalogDoc(
             group: .component,
-            title: "띠 캐릭터",
-            summary: "띠 끝을 캐릭터로 쓴다. 굽은 몸(자세)에 표정을 얹어 BeltCharacter(pose:face:) 로 그린다.",
+            title: "벨트 캐릭터",
+            summary: "벨트 끝을 캐릭터로 쓴다. 굽은 몸(자세)에 표정을 얹어 BeltCharacter(pose:face:) 로 그린다.",
             chips: ["자세 \(BeltPose.allCases.count)", "표정 \(BeltFace.allCases.count)", "앱 화면 쓰는 곳 0", "2026-11-16 기준"]
         ) {
             CatalogSection(title: "개요", note: "아래 자세·표정을 눌러 조합해 본다.") {
@@ -228,7 +228,7 @@ struct BeltCharacterDoc: View {
 
             CatalogNote(
                 title: "이 서비스만의 사정",
-                text: "캐릭터는 띠 끝이다 — 아래 굵은 부분은 매듭이고, 팔다리는 검은색, 얼굴은 평면 표정을 원통에 감아 붙인다. 자세마다 얼굴을 붙일 자리(BeltFaceAnchor)가 정해져 있다."
+                text: "캐릭터는 벨트 끝이다 — 아래 굵은 부분은 매듭이고, 팔다리는 검은색, 얼굴은 평면 표정을 원통에 감아 붙인다. 자세마다 얼굴을 붙일 자리(BeltFaceAnchor)가 정해져 있다."
             )
         }
     }
@@ -260,7 +260,7 @@ struct BeltCharacterDoc: View {
     NavigationStack { LottieDoc() }
 }
 
-#Preview("띠 캐릭터") {
+#Preview("벨트 캐릭터") {
     NavigationStack { BeltCharacterDoc() }
 }
 

@@ -59,7 +59,7 @@ public struct TermsAgreementFeature: Sendable {
         private static let fixedTerms: [TermItem] = [
             .init(title: "서비스 이용약관 동의",   type: .required, contentURL: TermsURL.serviceTerms),
             .init(title: "개인정보 처리방침 동의",  type: .required, contentURL: TermsURL.privacyPolicy),
-            .init(title: "만 14세 이상입니다.",     type: .required),
+            .init(title: "만 14세 이상이에요",      type: .required),
             .init(title: "마케팅 정보 수신",         type: .optional, contentURL: TermsURL.marketingConsent)
         ]
 

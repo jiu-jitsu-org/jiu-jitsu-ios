@@ -253,11 +253,11 @@ public extension MyAcademySettingFeature.ValidationState {
     func message(isEdit: Bool) -> String {
         switch self {
         case .idle:
-            return "도장 이름을 입력해 주세요"
+            return "도장명을 입력해 주세요"
         case .empty:
-            return isEdit ? "지우려면 오른쪽 위\n'삭제'를 눌러 주세요" : "도장 이름을 입력해 주세요"
+            return isEdit ? "지우려면 오른쪽 위\n'삭제'를 눌러 주세요" : "도장명을 입력해 주세요"
         case .tooLong:
-            return "도장 이름은 100자까지\n쓸 수 있어요"
+            return "도장명은 100자까지\n쓸 수 있어요"
         case .invalidCharacters:
             return "한글/영문/숫자와 기호\n\(MyAcademySettingFeature.allowedSymbolsDescription)만 쓸 수 있어요"
         }

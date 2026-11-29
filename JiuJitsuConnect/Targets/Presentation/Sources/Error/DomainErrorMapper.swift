@@ -20,7 +20,7 @@ public struct DomainErrorMapper {
             return .toast("연결이 불안정해요")
 
         case .timeout:
-            return .toast("서버 응답이 늦어요. 잠시 뒤 다시 시도해 주세요")
+            return .toast("서버 응답이 늦어요. 잠시 후 다시 시도해 주세요")
             
         case .accountProblem(let provider):
             return .toast("\(provider.displayName) 계정을 확인한 뒤 다시 시도해 주세요")

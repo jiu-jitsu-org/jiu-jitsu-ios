@@ -47,7 +47,7 @@ enum WebPullToRefreshStyle: Equatable {
                 "롤링 한 판 더 불러오는 중",
                 "가드 다시 세우는 중",
                 "숨 고르고, OSS",
-                "띠 꽉 묶고 불러올게요",
+                "벨트 꽉 묶고 불러올게요",
                 "오늘 수련 후기 도착 중"
             ]
         case .competition:
@@ -55,7 +55,7 @@ enum WebPullToRefreshStyle: Equatable {
                 "새 대회 찾는 중",
                 "접수 일정 다시 확인하는 중",
                 "다음 매트 찾는 중",
-                "띠 꽉 묶고 대회 불러올게요"
+                "벨트 꽉 묶고 대회 불러올게요"
             ]
         }
     }

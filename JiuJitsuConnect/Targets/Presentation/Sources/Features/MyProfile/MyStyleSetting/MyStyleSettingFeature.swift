@@ -263,7 +263,7 @@ extension TechniqueType: StyleSelectable {
         case .sweeps:
             return "지금 네가 보는 천장, 곧 네 등이 마주할 매트가 될 거다. 세상이 뒤집히는 기분을 즐겨보라고."
         case .escapes:
-            return "계속 그렇게 힘을 낭비해. 네가 헛된 그림자에 매달려 있을 때,\n난 이미 사라지고 없을 걸?"
+            return "계속 그렇게 힘을 낭비해. 네가 헛된 그림자에 매달려 있을 때,\n난 이미 사라지고 없을걸?"
         case .guardPasses:
             return "계속 막아봐.\n네 다리는 고작 두 개뿐이지만,\n내가 뚫을 패스는 무한하거든."
         }
@@ -298,14 +298,15 @@ extension TechniqueType: StyleSelectable {
     }
     
     /// 작은 카드 배경색
+    /// 흰 글자(16pt 굵게)가 큰 글자 기준 3:1을 넘도록 스윕 · 이스케이프만 한 단계 진하게 했다(QA A6-10, 예전 #F769C4 · #F07613)
     public var smallCardColorHex: String {
         switch self {
         case .takedowns:
             return "#009DAE"
         case .sweeps:
-            return "#F769C4"
+            return "#F653BB"
         case .escapes:
-            return "#F07613"
+            return "#EA710F"
         case .guardPasses:
             return "#4F535B"
         }
@@ -428,6 +429,8 @@ public struct MyStyleSettingFeature: Sendable {
         
         public enum ViewAction: Sendable {
             case styleCardTapped(any StyleSelectable)
+            /// 아래 줄 '없음' — 고른 것을 푼다
+            case noneCardTapped
             case toastSwiped
             case completeButtonTapped
             case backButtonTapped
@@ -443,6 +446,8 @@ public struct MyStyleSettingFeature: Sendable {
             /// - register 모드: 다음 스타일 단계로 진행
             /// - edit 모드: 화면 닫기
             case didConfirmStyle(type: MyStyleSettingType, best: String?, favorite: String?)
+            /// 등록 흐름 2 · 3단계의 뒤로가기 — 흐름을 닫지 않고 앞 단계로 돌아간다(QA A6-8)
+            case previousStep(from: MyStyleSettingType)
             case cancel
         }
     }
@@ -453,17 +458,28 @@ public struct MyStyleSettingFeature: Sendable {
         Reduce { state, action in
             switch action {
             case let .view(.styleCardTapped(style)):
-                // 같은 카드를 다시 누르면 선택 해제
+                // 고른 카드를 다시 눌러도 풀지 않는다 — 연타에 고른 것이 풀려 '없음'으로 저장되지 않게. 풀기는 '없음' 카드로만(QA A6-5).
+                // 저장 중엔 고른 것을 바꾸지 않는다 — 응답이 오면 화면이 닫히거나 넘어가 바꾼 값이 저장되지 않은 채 사라진다.
+                guard !state.isSaving else { return .none }
                 switch state.settingType {
                 case .position:
                     guard let position = style as? PositionType else { return .none }
-                    state.selectedFavoritePosition = state.selectedFavoritePosition == position ? nil : position
+                    state.selectedFavoritePosition = position
                 case .submission:
                     guard let submission = style as? SubmissionType else { return .none }
-                    state.selectedFavoriteSubmission = state.selectedFavoriteSubmission == submission ? nil : submission
+                    state.selectedFavoriteSubmission = submission
                 case .technique:
                     guard let technique = style as? TechniqueType else { return .none }
-                    state.selectedFavoriteTechnique = state.selectedFavoriteTechnique == technique ? nil : technique
+                    state.selectedFavoriteTechnique = technique
+                }
+                return .none
+
+            case .view(.noneCardTapped):
+                guard !state.isSaving else { return .none }
+                switch state.settingType {
+                case .position: state.selectedFavoritePosition = nil
+                case .submission: state.selectedFavoriteSubmission = nil
+                case .technique: state.selectedFavoriteTechnique = nil
                 }
                 return .none
                 
@@ -483,6 +499,10 @@ public struct MyStyleSettingFeature: Sendable {
                 
             case .view(.backButtonTapped):
                 guard !state.isSaving else { return .none }
+                // 등록 흐름 2 · 3단계의 뒤로 화살표는 앞 단계로 간다. 흐름 전체를 닫는 건 '나중에'(QA A6-8).
+                if state.mode == .register, state.settingType != .position {
+                    return .send(.delegate(.previousStep(from: state.settingType)))
+                }
                 return .send(.delegate(.cancel))
                 
             case .view(.resetButtonTapped):

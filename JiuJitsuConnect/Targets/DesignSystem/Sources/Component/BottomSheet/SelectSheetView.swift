@@ -548,7 +548,7 @@ public struct SelectSheetView: View {
                         .init(value: "ABUSE", label: "욕설 및 비방", allowsCustomText: false),
                         .init(value: "SPAM", label: "광고 및 홍보", allowsCustomText: false),
                         .init(value: "ADULT", label: "음란 또는 부적절한 콘텐츠", allowsCustomText: false),
-                        .init(value: "INCITEMENT", label: "분쟁유도", allowsCustomText: false),
+                        .init(value: "INCITEMENT", label: "분쟁 유도", allowsCustomText: false),
                         .init(value: "HARASSMENT", label: "혐오 및 괴롭힘", allowsCustomText: false),
                         .init(value: "OTHER", label: "기타", allowsCustomText: true),
                     ],

@@ -271,9 +271,10 @@ private struct FavoriteStyleCardBack: View {
                         .scaledToFit()
                         .frame(width: 40)
 
+                    // 뒷면 무늬 위에서도 읽히게 흐리지 않는다(QA A6-10)
                     Text(category)
                         .font(.pretendard.custom(weight: .medium, size: 11))
-                        .foregroundStyle(Color.white.opacity(0.8))
+                        .foregroundStyle(Color.white)
                 }
             }
     }
@@ -365,7 +366,7 @@ public struct EmptyStyleView: View {
                 .foregroundStyle(Color.component.sectionHeader.title)
                 .padding(.bottom, 8)
 
-            Text("최애 포지션, 기술 등을 등록해 보세요.")
+            Text("최애 포지션, 기술 등을 등록해 보세요")
                 .font(Font.pretendard.bodyM)
                 .foregroundStyle(Color.component.sectionHeader.subTitle)
 

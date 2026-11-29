@@ -88,7 +88,7 @@ struct TypographyDoc: View {
                     (token: "bodyM · bodyS", role: "본문, 설명, 목록 줄"),
                     (token: "labelM · labelS · captionM", role: "보조 설명, 칩, 단위"),
                     (token: "buttonL · buttonM · buttonS", role: "버튼 글자(appButtonStyle 은 buttonM·buttonS)"),
-                    (token: "cookieRun.custom(weight: .black, size:)", role: "띠 축하 등 장식 글자 — 앱 화면 5곳")
+                    (token: "cookieRun.custom(weight: .black, size:)", role: "벨트 축하 등 장식 글자 — 앱 화면 5곳")
                 ])
             }
 

@@ -32,7 +32,7 @@ enum WebAnalytics {
               let belt = BeltRank(rawValue: rawBelt.uppercased()),
               case let .int(stripes)? = event.parameters["stripes"],
               (0...4).contains(stripes) else {
-            Log.trace("ANALYTICS_EVENT belt_update 띠 값이 달라 사용자 속성은 그대로 둠", category: .network, level: .error)
+            Log.trace("ANALYTICS_EVENT belt_update 벨트 값이 달라 사용자 속성은 그대로 둠", category: .network, level: .error)
             return
         }
         client.setUserProperty(belt.rawValue.lowercased(), .belt)

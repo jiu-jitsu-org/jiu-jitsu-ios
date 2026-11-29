@@ -84,7 +84,7 @@ struct TextFieldDoc: View {
                     goodText: "값 하나를 받는 단계 화면에서 화면 가운데 크게 쓴다. 위 제목이 무엇을 쓰는지 알려 준다.",
                     badText: "여러 칸을 받는 폼이나 긴 글(게시글·댓글)에는 쓰지 않는다. Return 으로 줄을 넣을 수 없다."
                 ) {
-                    field(.constant("블루벨트"), color: Color.component.textfieldDisplay.focus.text)
+                    field(.constant("블루 벨트"), color: Color.component.textfieldDisplay.focus.text)
                 } bad: {
                     field(.constant("오늘 오픈매트 다녀왔어요 다들 수고하셨습니다"), color: Color.component.textfieldDisplay.focus.text)
                 }

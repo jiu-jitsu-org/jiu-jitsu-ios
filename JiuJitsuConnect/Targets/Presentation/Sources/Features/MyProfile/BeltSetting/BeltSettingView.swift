@@ -108,7 +108,7 @@ public struct BeltSettingView: View {
     
     private var confirmButton: some View {
         CTAButton(
-            title: "확인",
+            title: "저장",
             action: {
                 store.send(.view(.confirmButtonTapped))
             }

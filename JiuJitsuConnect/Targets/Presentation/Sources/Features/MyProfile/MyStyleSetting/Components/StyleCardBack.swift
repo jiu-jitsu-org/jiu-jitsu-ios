@@ -32,10 +32,11 @@ struct StyleCardBack: View {
                     .frame(width: 84)
                     .accessibilityHidden(true)
 
+                // 뒷면 무늬 위에서도 읽히게 흐리지 않는다(QA A6-10 — 80%면 4.5:1에 못 미침)
                 Text(category)
                     .font(.pretendard.custom(weight: .medium, size: 15))
                     .kerning(0.6)
-                    .foregroundStyle(Color.white.opacity(0.8))
+                    .foregroundStyle(Color.white)
                     .padding(.top, 26)
 
                 // 긴 이름(스윕 · 뒤집기)만 폭에 맞춰 줄인다

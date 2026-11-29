@@ -102,9 +102,9 @@ public struct InstructorVerificationView: View {
         case .approved:
             approvedBody
         case .notRequested, .rejected:
-            uploadBody(title: "관장 사범 인증하기", subtitle: "인증 가능한 사진을 업로드해 주세요.")
+            uploadBody(title: "관장 사범 인증하기", subtitle: "인증할 수 있는 사진을 올려 주세요")
         case .picked:
-            uploadBody(title: "관장 사범 인증하기", subtitle: "이름과 도장명이 잘 보이는지 확인해 주세요.")
+            uploadBody(title: "관장 사범 인증하기", subtitle: "이름과 도장명이 잘 보이는지 확인해 주세요")
         case .pending:
             uploadBody(title: "심사 중이에요", subtitle: pendingSubtitle)
         }
@@ -146,7 +146,7 @@ public struct InstructorVerificationView: View {
     private var approvedBody: some View {
         VStack(spacing: 0) {
             handleBar
-            titleSection(title: "관장 사범 인증 완료", subtitle: "닉네임 옆에 인증 표시가 보여요.")
+            titleSection(title: "관장 사범 인증 완료", subtitle: "닉네임 옆에 인증 표시가 보여요")
             nicknamePreview
                 .padding(.top, 16)
             Spacer(minLength: 0)
@@ -365,7 +365,7 @@ public struct InstructorVerificationView: View {
                 CTAButton(title: "사진 바꾸기", action: { store.send(.view(.uploadTapped)) })
                 cancelButton
             case .notRequested, .rejected, .approved:
-                CTAButton(title: "사진 업로드", action: { store.send(.view(.uploadTapped)) })
+                CTAButton(title: "사진 올리기", action: { store.send(.view(.uploadTapped)) })
                 cancelButton
             }
         }

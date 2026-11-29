@@ -43,7 +43,7 @@ public struct ProfileImageEditFeature: Sendable {
 
         var title: String {
             switch self {
-            case .profileImage: "프로필 이미지 수정"
+            case .profileImage: "프로필 사진 수정"
             case .instructorVerification: "사진 첨부"
             }
         }

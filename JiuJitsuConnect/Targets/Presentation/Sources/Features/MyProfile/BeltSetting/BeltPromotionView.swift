@@ -200,8 +200,8 @@ struct BeltPromotionView: View {
 
     private var titleText: String {
         switch promotion {
-        case let .belt(belt, _, _, _): return "\(belt.displayName)띠 승급을 축하해요!"
-        case let .stripe(belt, _, to): return "\(belt.displayName)띠 \(to.displayName)을 축하해요!"
+        case let .belt(belt, _, _, _): return "\(belt.displayName) 벨트 승급을 축하해요!"
+        case let .stripe(belt, _, to): return "\(belt.displayName) 벨트 \(to.displayName)을 축하해요!"
         }
     }
 
@@ -377,7 +377,7 @@ private struct BurstRing: ViewModifier, Animatable {
 
 // MARK: - Preview
 
-#Preview("띠") {
+#Preview("벨트") {
     BeltPromotionView(promotion: .belt(.purple, from: .blue, fromStripe: .two, toStripe: .none), onDismiss: {})
 }
 

@@ -59,10 +59,10 @@ public struct SettingsView: View {
 
                     // MARK: - 약관 및 정책 섹션
                     SettingsSection {
-                        SettingsInteractiveRow(asset: Assets.Common.Icon.fileText, text: "서비스 이용 약관") {
+                        SettingsInteractiveRow(asset: Assets.Common.Icon.fileText, text: "서비스 이용약관") {
                             store.send(.view(.termsButtonTapped))
                         }
-                        SettingsInteractiveRow(asset: Assets.Common.Icon.shieldCheck, text: "개인정보 처리 방침") {
+                        SettingsInteractiveRow(asset: Assets.Common.Icon.shieldCheck, text: "개인정보 처리방침") {
                             store.send(.view(.privacyPolicyButtonTapped))
                         }
                         SettingsInteractiveRow(asset: Assets.Common.Icon.mailCheck, text: "마케팅 정보 수신 동의") {

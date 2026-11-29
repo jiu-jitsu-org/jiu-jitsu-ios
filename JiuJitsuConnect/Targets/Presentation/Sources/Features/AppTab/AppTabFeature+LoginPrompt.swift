@@ -33,7 +33,7 @@ extension AppTabFeature {
         case .block: "로그인하면 차단할 수 있어요"
         case .profile: "로그인하고 프로필을 보세요"
         // 만료는 따로 할 일이 없어 기본 문구(웹 401 뒤 안내). my_tab은 앱 MY 탭 값이라 이 알럿으로 오지 않는다.
-        case .sessionExpired, .myTab, nil: "로그인하고 더 많은\n기능을 이용해보세요"
+        case .sessionExpired, .myTab, nil: "로그인하고 더 많은\n기능을 이용해 보세요"
         }
     }
 
