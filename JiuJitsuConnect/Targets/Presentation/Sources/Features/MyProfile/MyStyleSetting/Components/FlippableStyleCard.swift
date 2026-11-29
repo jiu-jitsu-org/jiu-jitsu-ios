@@ -16,6 +16,7 @@ import Domain
 /// - 뒷면: `StyleCardBack` (로고 무늬 회색 바탕 + 로고 + 분류 + 이름)
 /// - 제스처: 좌우 드래그로 180도 회전
 /// - 첫 등장: 뒷면으로 서 있다가 앞면으로 한 번 돌아, 돌려 볼 수 있는 카드임을 알린다
+/// - 힌트: 손대기 전까지 몇 초마다 살짝 들춰 뒷면이 있음을 다시 알린다
 /// - 애니메이션: 3D 회전, 동적 섀도우
 struct FlippableStyleCard: View {
     let category: String
@@ -30,6 +31,8 @@ struct FlippableStyleCard: View {
     @State private var dragAngle: Double
     @State private var cumulativeRotation: Double  // 누적 회전각
     @State private var isIntroPending: Bool
+    /// 손으로 한 번이라도 돌려 봤으면 살짝 들춰 보이는 힌트를 멈춘다
+    @State private var hasUserTouched = false
 
     /// - Parameter playsIntro: 뒷면에서 앞면으로 한 번 도는 등장 동작을 할지
     init(
@@ -70,6 +73,15 @@ struct FlippableStyleCard: View {
         static let introDelay: Duration = .milliseconds(450)
         static let introResponse: Double = 0.8
         static let introDamping: Double = 0.6
+
+        // 들춰 보이는 힌트 — 손대기 전까지 몇 초마다 한쪽으로 살짝 돌았다 제자리로 온다
+        static let hintFirstDelay: Duration = .milliseconds(2500)
+        static let hintInterval: Duration = .seconds(4)
+        static let hintAngle: Double = 35
+        static let hintOutDuration: Double = 0.2
+        static let hintOutHold: Duration = .milliseconds(200)
+        static let hintBackResponse: Double = 0.5
+        static let hintBackDamping: Double = 0.55
         
         // 3D 효과
         static let perspective: Double = 0.4
@@ -133,7 +145,35 @@ struct FlippableStyleCard: View {
         // 보이는 면의 글자를 한 번에 읽고, 뒤집기 동작도 그 한 요소에 붙인다.
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: "카드 뒤집기") { flip(by: Metrics.flipAngle) }
-        .task { await playIntro() }
+        .task {
+            await playIntro()
+            await playHints()
+        }
+    }
+
+    // MARK: - Hint
+
+    /// 손대기 전까지 몇 초마다 카드를 살짝 들춰, 뒤집어 볼 수 있다는 걸 다시 알린다.
+    private func playHints() async {
+        guard !reduceMotion else { return }
+        try? await Task.sleep(for: Metrics.hintFirstDelay)
+        while !Task.isCancelled, !hasUserTouched {
+            await peek()
+            try? await Task.sleep(for: Metrics.hintInterval)
+        }
+    }
+
+    private func peek() async {
+        guard !hasUserTouched, !isIntroPending else { return }
+        withAnimation(.easeOut(duration: Metrics.hintOutDuration)) {
+            dragAngle = cumulativeRotation + Metrics.hintAngle
+        }
+        try? await Task.sleep(for: Metrics.hintOutHold)
+        // 들추는 사이에 손으로 잡았으면 손을 따른다
+        guard !Task.isCancelled, !hasUserTouched else { return }
+        withAnimation(.spring(response: Metrics.hintBackResponse, dampingFraction: Metrics.hintBackDamping)) {
+            dragAngle = cumulativeRotation
+        }
     }
 
     // MARK: - Intro
@@ -170,6 +210,7 @@ struct FlippableStyleCard: View {
     }
 
     private func flip(by angle: Double) {
+        hasUserTouched = true
         withAnimation(flipAnimation) {
             cumulativeRotation += angle
             dragAngle = cumulativeRotation
@@ -178,6 +219,7 @@ struct FlippableStyleCard: View {
     
     /// 드래그 진행 중 처리
     private func handleDragChanged(_ value: DragGesture.Value) {
+        hasUserTouched = true
         if isIntroPending {
             isIntroPending = false
             onRevealed()
