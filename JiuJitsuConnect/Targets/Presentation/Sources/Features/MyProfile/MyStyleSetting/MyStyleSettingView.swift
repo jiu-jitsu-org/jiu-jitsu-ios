@@ -99,6 +99,11 @@ public struct MyStyleSettingView: View {
     }
 
     public var body: some View {
+        content
+            .onDisappear { lineHighlightTask?.cancel() }
+    }
+
+    private var content: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
                 mainScrollView
@@ -269,6 +274,7 @@ public struct MyStyleSettingView: View {
     /// 아래 줄에서 카드를 눌렀을 때. `nil`은 '없음'.
     /// 고른 카드를 다시 누르면 아무 일도 없다 — 연타에 고른 것이 풀리지 않게, 풀기는 '없음'으로만(QA A6-5).
     private func styleTapped(_ style: (any StyleSelectable)?) {
+        endLineHighlight()
         let current = store.selectedFavoriteStyle
         guard current?.id != style?.id else { return }
         let action: MyStyleSettingFeature.Action = style.map { .view(.styleCardTapped($0)) } ?? .view(.noneCardTapped)
@@ -291,6 +297,16 @@ public struct MyStyleSettingView: View {
             guard !Task.isCancelled else { return }
             withAnimation(StageMetrics.highlightOff) { lineHighlight = false }
         }
+        // VoiceOver 사용자는 밝아지는 줄을 볼 수 없으니 말로 알린다
+        AccessibilityNotification.Announcement("아래 줄에서 카드를 골라 주세요").post()
+    }
+
+    /// 강조를 바로 끝낸다 — 강조 중에 카드를 고르면 고른 카드가 다른 카드와 구분되게
+    private func endLineHighlight() {
+        lineHighlightTask?.cancel()
+        lineHighlightTask = nil
+        guard lineHighlight else { return }
+        withAnimation(StageMetrics.highlightOff) { lineHighlight = false }
     }
 
     /// 아래 줄 카드의 밝기 — 고른 카드와 강조하는 동안의 줄은 밝다
