@@ -253,7 +253,7 @@ struct CompetitionDivisionView: View {
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
-    /// 출전 띠 — "출전 띠 블루 ⌃⌄". 위아래 꺾쇠로 누르면 휠이 열린다는 걸 알린다.
+    /// 출전 띠 — "출전 띠 [띠 그림] ⌃⌄". 휠에서 고른 그 띠 그림을 그대로 보여 주고, 위아래 꺾쇠로 누르면 휠이 열린다는 걸 알린다.
     private var beltButton: some View {
         Button {
             // 띠를 고르려는 것이니 키보드를 내린다.
@@ -264,8 +264,13 @@ struct CompetitionDivisionView: View {
                 Text("출전 띠")
                     .foregroundStyle(Color.component.bottomSheet.unselected.listItem.label)
 
-                Text(store.belt?.displayName ?? "선택 안 함")
-                    .foregroundStyle(Color.semantic.text.primary)
+                // 띠를 고르기 전에는 그림이 없으니 글자로 둔다.
+                if let belt = store.belt {
+                    BeltIcon(color: belt.selectButtonColor, size: .regular)
+                } else {
+                    Text("선택 안 함")
+                        .foregroundStyle(Color.semantic.text.primary)
+                }
 
                 VStack(spacing: 0) {
                     ForEach([-90.0, 90.0], id: \.self) { degrees in
