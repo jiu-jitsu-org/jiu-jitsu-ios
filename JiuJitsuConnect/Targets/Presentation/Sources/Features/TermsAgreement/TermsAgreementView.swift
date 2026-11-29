@@ -39,8 +39,11 @@ public struct TermsAgreementView: View {
             .frame(height: 24)
             
             // 타이틀
+            // 로그인 화면이 흰 상태 막대를 위해 창을 어두운 모드로 요청해 두므로, 기본 글자색에 맡기면 흰 글자가 된다.
+            // 다른 시트 제목과 같은 토큰으로 색을 정한다.
             Text("최소한의 정보만 받을게요")
                 .font(Font.pretendard.title2)
+                .foregroundStyle(Color.component.sectionHeader.title)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.top, 24)
