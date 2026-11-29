@@ -623,9 +623,22 @@ public struct MyProfileFeature: Sendable {
             case let .destination(.presented(.myStyleSetting(.delegate(.didConfirmStyle(type, bestKey, favoriteKey))))):
                 // 스타일 저장 (최애 + 받아 둔 특기) → register 시 다음 단계, edit 시 화면 닫기
                 // 저장 화면은 저장 중엔 열리지 않으므로, 여기 걸리는 건 같은 화면의 '완료' 연타뿐이다(#155).
-                guard !state.isLoadingProfile, state.communityProfile != nil,
+                guard !state.isLoadingProfile, let profile = state.communityProfile,
                       case var .myStyleSetting(styleState)? = state.destination else { return .none }
                 let mode = styleState.mode
+                // 고른 값이 그대로면 저장하지 않는다(QA A6-9). 수정은 닉네임 · 도장처럼 그냥 닫고(정책 2.2),
+                // 등록 흐름은 다음 단계로 넘어간다 — 세 단계 모두 '없음'이어도 요청이 세 번 나가지 않게.
+                if Self.isStyleUnchanged(type, best: bestKey, favorite: favoriteKey, in: profile) {
+                    if mode == .edit {
+                        state.destination = nil
+                        return .none
+                    }
+                    switch type {
+                    case .position: return .send(.internal(.positionSaved(profile, mode: mode)))
+                    case .technique: return .send(.internal(.techniqueSaved(profile, mode: mode)))
+                    case .submission: return .send(.internal(.submissionSaved(profile, mode: mode)))
+                    }
+                }
                 // 저장이 끝날 때까지 '완료' · 뒤로가기 버튼을 막는다 — 응답 전에 다른 선택으로 다시 저장하지 않게.
                 // 스와이프로 나가는 건 허용한다. 닫힌 뒤 온 응답은 값만 반영하고 다른 화면을 열지 않는다.
                 styleState.isSaving = true
@@ -647,10 +660,38 @@ public struct MyProfileFeature: Sendable {
                     return .send(.internal(.saveTechnique(best: best, favorite: favorite, mode: mode)))
                 }
                 
-            case .destination(.presented(.myStyleSetting(.delegate(.cancel)))):
-                // 뒤로가기: 스타일 설정 화면 닫기
-                state.destination = nil
+            case let .destination(.presented(.myStyleSetting(.delegate(.previousStep(from))))):
+                // 등록 흐름 2 · 3단계의 뒤로가기 — 앞 단계를 저장된 값으로 다시 연다(QA A6-8)
+                guard let profile = state.communityProfile else { return .none }
+                let previous: MyStyleSettingType = from == .submission ? .technique : .position
+                state.destination = .myStyleSetting(
+                    MyStyleSettingFeature.State(
+                        settingType: previous,
+                        mode: .register,
+                        beltRank: profile.beltRank,
+                        bestPosition: profile.bestPosition,
+                        favoritePosition: profile.favoritePosition,
+                        bestTechnique: profile.bestTechnique,
+                        favoriteTechnique: profile.favoriteTechnique
+                    )
+                )
                 return .none
+
+            case .destination(.presented(.myStyleSetting(.delegate(.cancel)))):
+                // 뒤로가기 · 나중에: 스타일 설정 화면 닫기
+                guard case let .myStyleSetting(styleState)? = state.destination else { return .none }
+                state.destination = nil
+                // 등록 흐름을 중간에 닫으면 앞 단계는 이미 저장돼 있다 — 무엇이 남았는지 알린다(QA A6-8).
+                guard styleState.mode == .register, let profile = state.communityProfile else { return .none }
+                // 뒤로 돌아온 단계도 이미 저장돼 있으니 지금 단계가 아니라 저장된 값으로 고른다
+                let savedTitles: [String] = [
+                    profile.favoritePosition.map { _ in MyStyleSettingType.position.title },
+                    profile.favoriteTechnique.map { _ in MyStyleSettingType.technique.title },
+                    profile.favoriteSubmission.map { _ in MyStyleSettingType.submission.title }
+                ].compactMap { $0 }
+                guard !savedTitles.isEmpty else { return .none }
+                let message = "\(savedTitles.joined(separator: " · "))을 저장했어요"
+                return .send(.internal(.showToast(.init(message: message, status: .success))))
                 
             // MARK: - Sheet Delegate 처리
                 
@@ -846,6 +887,9 @@ public struct MyProfileFeature: Sendable {
                 guard isShowing else { return .none }
                 // register 플로우 마지막 단계: 프로필 화면으로 복귀
                 state.destination = nil
+                // 세 단계 모두 '없음'이면 바뀐 게 없으니 완료 안내를 띄우지 않는다(QA A6-9)
+                guard profile.favoritePosition != nil || profile.favoriteTechnique != nil
+                        || profile.favoriteSubmission != nil else { return .none }
                 return .send(.internal(.showToast(.init(message: "모든 스타일 설정을 완료했어요", status: .success))))
                 
             // MARK: - API 호출: 프로필 섹션 업데이트
@@ -1861,6 +1905,18 @@ public struct MyProfileFeature: Sendable {
 
     private static func profileUnavailableToast() -> Effect<Action> {
         .send(.internal(.showToast(.init(message: "프로필 정보를 불러올 수 없어요", status: .error))))
+    }
+
+    /// 고르는 화면에서 받은 값이 지금 프로필과 같은가 — 같으면 저장할 게 없다(QA A6-9)
+    private static func isStyleUnchanged(_ type: MyStyleSettingType, best: String?, favorite: String?, in profile: CommunityProfile) -> Bool {
+        switch type {
+        case .position:
+            return profile.bestPosition?.rawValue == best && profile.favoritePosition?.rawValue == favorite
+        case .technique:
+            return profile.bestTechnique?.rawValue == best && profile.favoriteTechnique?.rawValue == favorite
+        case .submission:
+            return profile.bestSubmission?.rawValue == best && profile.favoriteSubmission?.rawValue == favorite
+        }
     }
 
     /// 저장을 시작한 그 스타일 설정 화면이 아직 떠 있는지 — 저장 응답이 올 때 화면을 닫거나 다음 단계로 넘어갈지 정한다.

@@ -445,6 +445,8 @@ public struct MyStyleSettingFeature: Sendable {
             /// - register 모드: 다음 스타일 단계로 진행
             /// - edit 모드: 화면 닫기
             case didConfirmStyle(type: MyStyleSettingType, best: String?, favorite: String?)
+            /// 등록 흐름 2 · 3단계의 뒤로가기 — 흐름을 닫지 않고 앞 단계로 돌아간다(QA A6-8)
+            case previousStep(from: MyStyleSettingType)
             case cancel
         }
     }
@@ -493,6 +495,10 @@ public struct MyStyleSettingFeature: Sendable {
                 
             case .view(.backButtonTapped):
                 guard !state.isSaving else { return .none }
+                // 등록 흐름 2 · 3단계의 뒤로 화살표는 앞 단계로 간다. 흐름 전체를 닫는 건 '나중에'(QA A6-8).
+                if state.mode == .register, state.settingType != .position {
+                    return .send(.delegate(.previousStep(from: state.settingType)))
+                }
                 return .send(.delegate(.cancel))
                 
             case .view(.resetButtonTapped):

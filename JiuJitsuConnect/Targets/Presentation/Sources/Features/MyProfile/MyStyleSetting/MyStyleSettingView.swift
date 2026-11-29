@@ -142,10 +142,13 @@ public struct MyStyleSettingView: View {
             }
             .sharedBackgroundVisibility(.hidden)
             
-            ToolbarItem(placement: .topBarTrailing) {
-                resetButton
+            // 고친 값을 버리고 나가는 건 왼쪽 뒤로가기 하나로 한다. 수정 모드엔 '나중에'가 맞지 않아 두지 않는다(QA A6-8 · R-8).
+            if store.mode == .register {
+                ToolbarItem(placement: .topBarTrailing) {
+                    resetButton
+                }
+                .sharedBackgroundVisibility(.hidden)
             }
-            .sharedBackgroundVisibility(.hidden)
         }
     }
     
