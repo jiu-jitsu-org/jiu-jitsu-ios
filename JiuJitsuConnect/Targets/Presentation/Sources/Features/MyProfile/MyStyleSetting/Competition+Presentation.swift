@@ -41,13 +41,11 @@ extension Competition {
             .joined(separator: " ")
     }
 
-    /// 완료 화면 한 줄 — "2026 서울 오픈 · 도복 -76kg 은메달".
+    /// 완료 화면 대회 줄 — "2026 서울 오픈".
     /// 등록된 대회명에는 연도가 들어 있는 경우가 많아, 이름에 연도가 없을 때만 앞에 붙인다.
-    var completionSummary: String {
+    var completionTitle: String {
         let year = formattedYear
-        let title = competitionName.contains(year) ? competitionName : "\(year) \(competitionName)"
-        guard let divisionText else { return "\(title) \(competitionRank.displayName)" }
-        return "\(title) · \(divisionText) \(competitionRank.displayName)"
+        return competitionName.contains(year) ? competitionName : "\(year) \(competitionName)"
     }
 }
 

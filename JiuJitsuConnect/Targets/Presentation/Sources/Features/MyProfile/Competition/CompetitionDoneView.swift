@@ -18,6 +18,11 @@ struct CompetitionDoneView: View {
         // 무대가 아무리 커져도 캐릭터는 이 높이까지만 커지고, 남는 자리는 꽃가루가 쓴다.
         static let maxCharacterHeight: CGFloat = 400
         static let characterBottomInset: CGFloat = 14
+        // 시트 위 끝 → '기록했어요' → 기록 줄 → 버튼. 제목은 기록 줄과 한 묶음으로 붙이고, 위와 버튼 쪽은 넉넉히 띄운다.
+        static let sheetTopPadding: CGFloat = 32
+        static let titleBottomGap: CGFloat = 12
+        static let recordLineSpacing: CGFloat = 2
+        static let buttonTopGap: CGFloat = 32
     }
 
     var body: some View {
@@ -69,7 +74,7 @@ struct CompetitionDoneView: View {
                 .font(Font.pretendard.display1)
                 .foregroundStyle(Color.component.textfieldDisplay.focus.title)
                 .frame(height: 36)
-                .padding(.bottom, 8)
+                .padding(.bottom, Metrics.titleBottomGap)
 
             // 다 들어가면 줄 수만큼만 차지하고, 캐릭터 최소 자리에 닿으면 그때부터 스크롤한다.
             ViewThatFits(in: .vertical) {
@@ -83,7 +88,7 @@ struct CompetitionDoneView: View {
 
             buttonSection
         }
-        .padding(.top, 20)
+        .padding(.top, Metrics.sheetTopPadding)
         .frame(maxWidth: .infinity)
         .background(
             Color.primitive.bw.white,
@@ -91,48 +96,53 @@ struct CompetitionDoneView: View {
         )
     }
 
-    // 부문을 추가할 때마다 한 줄씩 늘어, 이 대회에서 무엇을 남겼는지 한눈에 보인다.
+    // 대회 이름과 부문·메달을 줄을 나눠 쓴다 — 한 줄에 다 넣으면 길어서 읽기 어렵다.
+    // 부문을 추가할 때마다 부문 줄만 한 줄씩 늘고, 대회 이름은 바뀔 때만 다시 쓴다.
     private var recordList: some View {
-        VStack(spacing: 6) {
-            ForEach(Array(store.savedRecords.enumerated()), id: \.offset) { _, record in
-                Text(record.completionSummary)
-                    .font(Font.pretendard.bodyM)
-                    .foregroundStyle(Color.component.sectionHeader.subTitle)
-                    .multilineTextAlignment(.center)
+        let records = store.savedRecords
+        return VStack(spacing: Metrics.recordLineSpacing) {
+            ForEach(Array(records.enumerated()), id: \.offset) { index, record in
+                if index == 0 || records[index - 1].completionTitle != record.completionTitle {
+                    recordLine(record.completionTitle)
+                }
+                recordLine(record.divisionResultText)
             }
         }
+        // 줄을 나눠도 보이스오버는 대회 이름과 부문을 한 번에 읽는다.
+        .accessibilityElement(children: .combine)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 20)
     }
 
-    // 부문 추가와 완료를 한 묶음으로 둔다(#146). 질문 바로 아래에 답인 '부문 추가'를 두고, '완료'는 다른 화면과 같은 맨 아래 자리에 둔다. 둘 다 색 면이라 붙어 보이지 않게 8pt를 둔다.
+    private func recordLine(_ text: String) -> some View {
+        Text(text)
+            .font(Font.pretendard.bodyM)
+            .foregroundStyle(Color.component.sectionHeader.subTitle)
+            .multilineTextAlignment(.center)
+    }
+
+    // 부문 추가와 완료를 한 묶음으로 둔다(#146). '완료'는 다른 화면과 같은 맨 아래 자리에 둔다. 둘 다 색 면이라 붙어 보이지 않게 8pt를 둔다.
+    // 버튼 이름이 '부문 추가'라 따로 묻는 글은 두지 않는다.
     private var buttonSection: some View {
-        VStack(spacing: 12) {
-            // 바로 위에 방금 기록한 대회가 보이므로 '같은 대회에서'는 빼도 뜻이 남는다.
-            Text("다른 부문도 나갔나요?")
-                .font(Font.pretendard.bodyS)
-                .foregroundStyle(Color.component.list.setting.subText)
+        VStack(spacing: 8) {
+            CTAButton(
+                title: "부문 추가",
+                type: .tint,
+                leftIcon: Assets.Common.Icon.plus.swiftUIImage,
+                action: {
+                    store.send(.view(.addDivisionButtonTapped))
+                }
+            )
 
-            VStack(spacing: 8) {
-                CTAButton(
-                    title: "부문 추가",
-                    type: .tint,
-                    leftIcon: Assets.Common.Icon.plus.swiftUIImage,
-                    action: {
-                        store.send(.view(.addDivisionButtonTapped))
-                    }
-                )
-
-                CTAButton(
-                    title: "완료",
-                    action: {
-                        store.send(.view(.doneButtonTapped))
-                    }
-                )
-            }
+            CTAButton(
+                title: "완료",
+                action: {
+                    store.send(.view(.doneButtonTapped))
+                }
+            )
         }
         .padding(.horizontal, 20)
-        .padding(.top, 12)
+        .padding(.top, Metrics.buttonTopGap)
         .padding(.bottom, 24)
     }
 }
