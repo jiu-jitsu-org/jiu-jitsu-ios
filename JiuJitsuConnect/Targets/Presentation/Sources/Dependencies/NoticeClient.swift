@@ -51,7 +51,7 @@ extension NoticeClient: DependencyKey {
                 communityEnabled: update.communityEnabled,
                 marketingEnabled: update.marketingEnabled,
                 competitionEnabled: update.competitionEnabled ?? true,
-                balanceResultEnabled: update.balanceResultEnabled
+                balanceResultEnabled: update.balanceResultEnabled ?? true
             )
         }
     )

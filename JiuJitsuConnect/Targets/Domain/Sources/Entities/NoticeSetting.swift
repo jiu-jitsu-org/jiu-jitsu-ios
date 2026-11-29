@@ -40,15 +40,16 @@ public struct NoticeSettingUpdate: Equatable, Sendable {
     public let communityEnabled: Bool
     public let marketingEnabled: Bool
     public let competitionEnabled: Bool?
-    public let balanceResultEnabled: Bool
+    public let balanceResultEnabled: Bool?
 
     /// - Parameter includesCompetition: false면 관심 대회 알림은 보내지 않는다(서버 값 유지).
-    public init(_ setting: NoticeSetting, includesCompetition: Bool) {
+    /// - Parameter includesBalanceResult: false면 밸런스 게임 결과 알림은 보내지 않는다(서버 값 유지). 다른 기기·웹에서 바꾼 값을 덮지 않으려는 것(#511).
+    public init(_ setting: NoticeSetting, includesCompetition: Bool, includesBalanceResult: Bool) {
         self.securityEnabled = setting.securityEnabled
         self.serviceEnabled = setting.serviceEnabled
         self.communityEnabled = setting.communityEnabled
         self.marketingEnabled = setting.marketingEnabled
         self.competitionEnabled = includesCompetition ? setting.competitionEnabled : nil
-        self.balanceResultEnabled = setting.balanceResultEnabled
+        self.balanceResultEnabled = includesBalanceResult ? setting.balanceResultEnabled : nil
     }
 }

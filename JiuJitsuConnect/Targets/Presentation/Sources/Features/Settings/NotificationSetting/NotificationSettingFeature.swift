@@ -61,11 +61,12 @@ public struct NotificationSettingFeature: Sendable {
             return settingUpdate
         }
 
-        /// 지금 화면 값의 저장 요청. 관심 대회 알림은 웹도 바꾸므로 이 화면에서 바꿨을 때만 보낸다(#281).
+        /// 지금 화면 값의 저장 요청. 관심 대회 알림은 웹도, 밸런스 게임 결과 알림은 다른 기기도 바꾸므로 이 화면에서 바꿨을 때만 보낸다(#281, #511).
         fileprivate var settingUpdate: NoticeSettingUpdate {
             NoticeSettingUpdate(
                 currentSetting,
-                includesCompetition: isCompetitionAlertEnabled != lastSavedSetting?.competitionEnabled
+                includesCompetition: isCompetitionAlertEnabled != lastSavedSetting?.competitionEnabled,
+                includesBalanceResult: isBalanceResultNotificationEnabled != lastSavedSetting?.balanceResultEnabled
             )
         }
 
@@ -243,15 +244,19 @@ public struct NotificationSettingFeature: Sendable {
                 // 이 화면에서 건드리지 않았을 때 서버 값으로 맞춘다(#281).
                 if state.isLoaded, let lastSaved = state.lastSavedSetting,
                    state.isSaving || state.currentSetting != lastSaved {
-                    guard state.isCompetitionAlertEnabled == lastSaved.competitionEnabled else { return .none }
-                    state.isCompetitionAlertEnabled = setting.competitionEnabled
+                    // 밸런스 게임 결과 알림도 다른 기기가 바꿨을 수 있어 같은 방식으로 맞춘다(#511).
+                    let adoptsCompetition = state.isCompetitionAlertEnabled == lastSaved.competitionEnabled
+                    let adoptsBalanceResult = state.isBalanceResultNotificationEnabled == lastSaved.balanceResultEnabled
+                    guard adoptsCompetition || adoptsBalanceResult else { return .none }
+                    if adoptsCompetition { state.isCompetitionAlertEnabled = setting.competitionEnabled }
+                    if adoptsBalanceResult { state.isBalanceResultNotificationEnabled = setting.balanceResultEnabled }
                     state.lastSavedSetting = NoticeSetting(
                         securityEnabled: lastSaved.securityEnabled,
                         serviceEnabled: lastSaved.serviceEnabled,
                         communityEnabled: lastSaved.communityEnabled,
                         marketingEnabled: lastSaved.marketingEnabled,
-                        competitionEnabled: setting.competitionEnabled,
-                        balanceResultEnabled: lastSaved.balanceResultEnabled
+                        competitionEnabled: adoptsCompetition ? setting.competitionEnabled : lastSaved.competitionEnabled,
+                        balanceResultEnabled: adoptsBalanceResult ? setting.balanceResultEnabled : lastSaved.balanceResultEnabled
                     )
                     return .none
                 }
@@ -279,6 +284,11 @@ public struct NotificationSettingFeature: Sendable {
                 if update.competitionEnabled == nil,
                    state.isCompetitionAlertEnabled == state.lastSavedSetting?.competitionEnabled {
                     state.isCompetitionAlertEnabled = setting.competitionEnabled
+                }
+                // 밸런스 게임 결과 알림도 같다(#511).
+                if update.balanceResultEnabled == nil,
+                   state.isBalanceResultNotificationEnabled == state.lastSavedSetting?.balanceResultEnabled {
+                    state.isBalanceResultNotificationEnabled = setting.balanceResultEnabled
                 }
                 state.lastSavedSetting = setting
                 // 관심 대회 알림을 켜서 저장했으면(보낸 값은 바뀐 때만 있으니 꺼짐 → 켜짐), 기기 알림이 꺼져 있을 때
