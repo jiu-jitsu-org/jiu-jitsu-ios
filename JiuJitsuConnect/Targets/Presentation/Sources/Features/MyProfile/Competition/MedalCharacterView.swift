@@ -124,7 +124,7 @@ struct MedalCharacterView: View {
         // 밑단이 드러나지 않게 위로는 넘치지 않고, 아래에서 제자리까지만 올라온다.
         .offset(y: isRisen ? 0 : height * 1.05)
         .accessibilityElement()
-        .accessibilityLabel("\(character.belt.displayName) 띠 \(character.rank.displayName) 캐릭터")
+        .accessibilityLabel("\(character.belt.displayName) 벨트 \(character.rank.displayName) 캐릭터")
         .task { await play() }
     }
 

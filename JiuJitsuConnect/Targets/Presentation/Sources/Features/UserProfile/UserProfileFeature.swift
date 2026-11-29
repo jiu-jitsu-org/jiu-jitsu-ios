@@ -323,7 +323,7 @@ public struct UserProfileFeature: Sendable {
 
             case let .internal(.myProfileResponse(.failure(error))):
                 // 묻지 못해도 프로필 보기는 그대로 — 다음 날 다시 확인한다
-                Log.trace("띠 묻기 확인 실패: \(error)", category: .network, level: .error)
+                Log.trace("벨트 묻기 확인 실패: \(error)", category: .network, level: .error)
                 return .none
 
             case .beltPrompt(.presented(.delegate(.saved))):

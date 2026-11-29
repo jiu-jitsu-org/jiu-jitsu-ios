@@ -253,7 +253,7 @@ struct CompetitionDivisionView: View {
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
-    /// 출전 띠 — "출전 띠 [띠 그림] ⌃⌄". 휠에서 고른 그 띠 그림을 그대로 보여 주고, 위아래 꺾쇠로 누르면 휠이 열린다는 걸 알린다.
+    /// 출전 벨트 — "출전 벨트 [벨트 그림] ⌃⌄". 휠에서 고른 그 벨트 그림을 그대로 보여 주고, 위아래 꺾쇠로 누르면 휠이 열린다는 걸 알린다.
     private var beltButton: some View {
         Button {
             // 띠를 고르려는 것이니 키보드를 내린다.
@@ -261,7 +261,7 @@ struct CompetitionDivisionView: View {
             store.send(.view(.beltButtonTapped), animation: Self.selectAnimation)
         } label: {
             HStack(spacing: 6) {
-                Text("출전 띠")
+                Text("출전 벨트")
                     .foregroundStyle(Color.component.bottomSheet.unselected.listItem.label)
 
                 // 띠를 고르기 전에는 그림이 없으니 글자로 둔다.
@@ -289,7 +289,7 @@ struct CompetitionDivisionView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("출전 띠")
+        .accessibilityLabel("출전 벨트")
         .accessibilityValue(store.belt?.displayName ?? "선택 안 함")
         .accessibilityHint("휠에서 고르기")
         .frame(maxWidth: .infinity)
@@ -422,7 +422,7 @@ struct CompetitionBeltPickerOverlay: View {
     }
 
     private var titleText: some View {
-        Text("출전 띠")
+        Text("출전 벨트")
             .font(Font.pretendard.title2)
             .foregroundStyle(Color.component.sectionHeader.title)
     }

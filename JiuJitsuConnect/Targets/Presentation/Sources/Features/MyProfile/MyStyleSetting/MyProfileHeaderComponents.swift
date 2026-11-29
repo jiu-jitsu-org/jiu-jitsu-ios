@@ -359,7 +359,7 @@ private struct ProfileImageView: View {
             // 동작 줄이기에선 MyBeltRingView가 움직이지 않는다.
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(profilePhotoAccessibilityLabel(beltRank: beltRank, beltStripe: beltStripe))
-            .accessibilityHint("띠 링이 다시 돌아요")
+            .accessibilityHint("벨트 링이 다시 돌아요")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { replayTrigger += 1 }
             // 사진 원 안쪽 아래를 띠로 덮는다 — MyBeltRingView가 사진을 원으로 잘라 링·틈은 덮지 않고,
@@ -475,7 +475,7 @@ private struct ProfileImageView: View {
 /// 사진 요소가 읽을 이름 — 사진 둘레 링이 띠를 보여 주니 띠도 함께 읽는다. MY와 남의 프로필이 같이 쓴다.
 func profilePhotoAccessibilityLabel(beltRank: BeltRank?, beltStripe: BeltStripe?) -> String {
     guard let beltRank else { return "프로필 사진" }
-    return (["프로필 사진, \(beltRank.displayName) 띠", beltStripe?.displayName].compactMap { $0 }).joined(separator: " ")
+    return (["프로필 사진, \(beltRank.displayName) 벨트", beltStripe?.displayName].compactMap { $0 }).joined(separator: " ")
 }
 
 // MARK: - NicknameEditRow

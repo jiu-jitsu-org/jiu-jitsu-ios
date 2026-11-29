@@ -57,7 +57,7 @@ public struct BeltSettingFeature: Sendable {
             case .view(.stripeSelected(let stripe)):
                 // 이미 선택된 값과 동일하면 무시 (스크롤 애니메이션 중 중복 호출 방지)
                 guard state.selectedStripe != stripe else { return .none }
-                Log.trace("벨트 띠 선택됨: \(stripe.displayName)", category: .debug, level: .info)
+                Log.trace("벨트 그랄 선택됨: \(stripe.displayName)", category: .debug, level: .info)
                 state.selectedStripe = stripe
                 return .none
                 

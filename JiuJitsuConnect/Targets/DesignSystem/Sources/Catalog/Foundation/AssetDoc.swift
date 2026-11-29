@@ -33,7 +33,7 @@ struct AssetDoc: View {
             chips: [
                 "묶음 \(groups.count)",
                 "이미지 \(groups.reduce(0) { $0 + $1.items.count })",
-                "띠 캐릭터 \(BeltPose.allCases.count + BeltFace.allCases.count) 별도",
+                "벨트 캐릭터 \(BeltPose.allCases.count + BeltFace.allCases.count) 별도",
                 "2026-11-16 기준"
             ]
         ) {

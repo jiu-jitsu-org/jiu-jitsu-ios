@@ -244,7 +244,7 @@ private struct UserProfileHeaderView: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(profilePhotoAccessibilityLabel(beltRank: beltRank, beltStripe: beltStripe))
-                .accessibilityHint("띠 링이 다시 돌아요")
+                .accessibilityHint("벨트 링이 다시 돌아요")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { replayTrigger += 1 }
             }

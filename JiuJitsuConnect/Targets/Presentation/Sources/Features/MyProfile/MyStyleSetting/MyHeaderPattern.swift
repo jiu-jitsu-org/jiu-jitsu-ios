@@ -28,8 +28,8 @@ public enum MyHeaderPattern: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .plain: return "단색"
         case .oss: return "OSS 손"
-        case .beltTip: return "띠 끝"
-        case .wrap: return "감긴 띠"
+        case .beltTip: return "벨트 끝"
+        case .wrap: return "감긴 벨트"
         }
     }
 }

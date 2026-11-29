@@ -181,7 +181,7 @@ struct CompetitionGroup {
         return beltIndex != otherBeltIndex ? beltIndex > otherBeltIndex : year > other.year
     }
 
-    /// 줄의 부가 정보 — "도복 -76kg · 2026". 여러 부문이면 "4개 부문 · 2025"처럼 수만 적고, 비어 있는 값은 건너뛴다. 띠는 줄 앞에 따로 둔다.
+    /// 줄의 부가 정보 — "도복 -76kg · 2026". 여러 부문이면 "4개 부문 · 2025"처럼 수만 적고, 비어 있는 값은 건너뛴다. 벨트는 줄 앞에 따로 둔다.
     var rowDetailText: String {
         let division = entries.count > 1 ? "\(entries.count)개 부문" : entries.first?.divisionText
         return [division, String(year)]
@@ -202,7 +202,7 @@ struct CompetitionGroup {
         return belts.count <= 1 ? belts.first : nil
     }
 
-    /// 시트의 부문 행 — "도복 -76kg"(메달은 아이콘으로). 띠가 부문마다 다르면 "퍼플 · 노기", 부문을 비웠으면 메달 이름.
+    /// 시트의 부문 행 — "도복 -76kg"(메달은 아이콘으로). 벨트가 부문마다 다르면 "퍼플 · 노기", 부문을 비웠으면 메달 이름.
     func divisionLineText(of entry: Competition) -> String {
         let parts = [sharedBelt == nil ? entry.competitionBelt?.displayName : nil, entry.divisionText].compactMap { $0 }
         return parts.isEmpty ? entry.competitionRank.displayName : parts.joined(separator: " · ")
@@ -573,7 +573,7 @@ private struct CompetitionBeltMark: View {
             }
             .frame(width: 8, height: 24)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(belt.displayName) 띠")
+            .accessibilityLabel("\(belt.displayName) 벨트")
     }
 }
 

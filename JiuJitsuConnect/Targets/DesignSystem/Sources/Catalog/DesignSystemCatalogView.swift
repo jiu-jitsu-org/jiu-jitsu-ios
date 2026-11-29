@@ -38,13 +38,13 @@ enum CatalogPage: String, CaseIterable, Hashable, Identifiable {
         case .segmentControl: "세그먼트"
         case .topHeader: "머리줄"
         case .ctaButton: "CTA 버튼"
-        case .beltSelectButton: "띠 고르기 버튼"
+        case .beltSelectButton: "벨트 고르기 버튼"
         case .bottomSheet: "바텀시트"
         case .selectSheet: "고르기 시트"
         case .termsRow: "약관 동의 줄"
         case .sheetPicker: "시트 피커"
         case .lottie: "로티 움직임"
-        case .beltCharacter: "띠 캐릭터"
+        case .beltCharacter: "벨트 캐릭터"
         }
     }
 
@@ -52,7 +52,7 @@ enum CatalogPage: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .color: "Primitive → Semantic → Component 3단 색 토큰"
         case .typography: "Pretendard 12단계와 CookieRun"
-        case .asset: "아이콘·띠 캐릭터·메달 등 SwiftGen 이미지"
+        case .asset: "아이콘·벨트 캐릭터·메달 등 SwiftGen 이미지"
         case .button: "appButtonStyle — 화면 안의 일반 버튼"
         case .textField: "MultilineTextField — 가운데 정렬 큰 입력칸"
         case .toast: "아래에서 떠오르는 짧은 알림"
@@ -60,13 +60,13 @@ enum CatalogPage: String, CaseIterable, Hashable, Identifiable {
         case .segmentControl: "둘 중 하나를 고르는 칸"
         case .topHeader: "뒤로가기·제목·오른쪽 글자 버튼"
         case .ctaButton: "화면 아래 꽉 찬 주요 버튼"
-        case .beltSelectButton: "띠 색·그랄을 고르는 버튼"
+        case .beltSelectButton: "벨트 색·그랄을 고르는 버튼"
         case .bottomSheet: "아래에서 올라오는 시트 틀"
         case .selectSheet: "항목 하나를 골라 보내는 시트"
         case .termsRow: "약관 시트의 체크 줄"
         case .sheetPicker: "시트 안에서 굴려 고르는 목록"
         case .lottie: "Lottie 움직임 재생"
-        case .beltCharacter: "띠 끝 캐릭터의 자세와 표정"
+        case .beltCharacter: "벨트 끝 캐릭터의 자세와 표정"
         }
     }
 

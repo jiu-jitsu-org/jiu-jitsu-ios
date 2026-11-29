@@ -124,7 +124,7 @@ struct ButtonDoc: View {
                 CatalogCompareTable(rows: [
                     (token: "버튼 (appButtonStyle)", role: "화면·카드 안의 작은 동작. 폭은 글자만큼"),
                     (token: "CTA 버튼 (CTAButton)", role: "화면 맨 아래 꽉 찬 다음 단계·저장"),
-                    (token: "띠 고르기 버튼", role: "띠 색·그랄을 고르는 선택지")
+                    (token: "벨트 고르기 버튼", role: "벨트 색·그랄을 고르는 선택지")
                 ])
             }
 
