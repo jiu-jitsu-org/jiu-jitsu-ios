@@ -82,6 +82,7 @@ struct FlippableStyleCard: View {
         static let hintOutHold: Duration = .milliseconds(200)
         static let hintBackResponse: Double = 0.5
         static let hintBackDamping: Double = 0.55
+        static let touchThreshold: CGFloat = 10
         
         // 3D 효과
         static let perspective: Double = 0.4
@@ -157,7 +158,8 @@ struct FlippableStyleCard: View {
     private func playHints() async {
         guard !reduceMotion else { return }
         try? await Task.sleep(for: Metrics.hintFirstDelay)
-        while !Task.isCancelled, !hasUserTouched {
+        // 도는 중에 '동작 줄이기'를 켜면 다음 들춤부터 멈춘다
+        while !Task.isCancelled, !hasUserTouched, !reduceMotion {
             await peek()
             try? await Task.sleep(for: Metrics.hintInterval)
         }
@@ -170,8 +172,9 @@ struct FlippableStyleCard: View {
         }
         try? await Task.sleep(for: Metrics.hintOutHold)
         // 들추는 사이에 손으로 잡았으면 손을 따른다
-        guard !Task.isCancelled, !hasUserTouched else { return }
-        withAnimation(.spring(response: Metrics.hintBackResponse, dampingFraction: Metrics.hintBackDamping)) {
+        guard !hasUserTouched else { return }
+        // 화면을 떠나 작업이 끊겨도 기운 채로 남지 않게 제자리로 돌린다
+        withAnimation(Task.isCancelled ? nil : .spring(response: Metrics.hintBackResponse, dampingFraction: Metrics.hintBackDamping)) {
             dragAngle = cumulativeRotation
         }
     }
@@ -219,7 +222,8 @@ struct FlippableStyleCard: View {
     
     /// 드래그 진행 중 처리
     private func handleDragChanged(_ value: DragGesture.Value) {
-        hasUserTouched = true
+        // 옆으로 끌어 돌리기 시작했을 때만 '알았다'로 본다. 위아래로 스치는 건 세지 않는다.
+        if abs(value.translation.width) > Metrics.touchThreshold { hasUserTouched = true }
         if isIntroPending {
             isIntroPending = false
             onRevealed()
