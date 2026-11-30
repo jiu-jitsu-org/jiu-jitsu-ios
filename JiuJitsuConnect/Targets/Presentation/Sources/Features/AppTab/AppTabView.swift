@@ -31,6 +31,10 @@ public struct AppTabView: View {
     @State private var webSheetOpenTab: AppTabFeature.Tab?
     // 웹 시트의 딤이 깔린 탭. 시트가 내려가기 시작하면 webSheetOpenTab보다 먼저 비워, 머리줄 딤이 웹 딤과 함께 걷힌다.
     @State private var webSheetDimmedTab: AppTabFeature.Tab?
+    // 탭 바에 맨 위로 칸이 실제로 보이는지. 탭 바를 누른 직후엔 잠깐 그대로 둔다 —
+    // 4칸↔3칸이 바뀌며 가운데로 다시 맞춰지면 칸이 반 칸 밀려, 홈을 두 번 누를 때 대회가 눌리기 때문(#493).
+    @State private var showsDockTopItem = false
+    @State private var dockTopItemHold: Task<Void, Never>?
 
     private enum ScrollMetrics {
         // 이보다 위(맨 위 가까이)에선 늘 탭 바를 보인다.
@@ -45,10 +49,6 @@ public struct AppTabView: View {
     private enum DockMetrics {
         static let barHeight: CGFloat = 62
         static let itemWidth: CGFloat = 88
-        // 맨 위로 칸은 좁게 — 탭 칸 자리를 고정한 채 오른쪽으로 늘어나도 화면 안에 들어오게 한다.
-        static let topItemWidth: CGFloat = 48
-        // 맨 위로까지 늘어난 탭 바와 화면 오른쪽 끝 사이 최소 여백
-        static let minEdgeInset: CGFloat = 12
         static let itemHeight: CGFloat = 54
         static let barPadding: CGFloat = 4
         // 홈 막대가 있는 기기에서 탭 바 아래 여백(홈 막대 34 - 17)
@@ -493,16 +493,10 @@ public struct AppTabView: View {
     }
 
     private func barFrame(showsTopItem: Bool, in size: CGSize) -> CGRect {
-        let width = 3 * DockMetrics.itemWidth + (showsTopItem ? DockMetrics.topItemWidth : 0) + DockMetrics.barPadding * 2
-        // 홈·대회·MY 자리는 3칸일 때 가운데 정렬 기준으로 고정하고, 맨 위로 칸은 오른쪽으로만 늘린다.
-        // (4칸을 통째로 가운데에 두면 칸이 반 칸 밀려 홈을 두 번 누를 때 대회가 눌린다.)
-        let baseWidth = 3 * DockMetrics.itemWidth + DockMetrics.barPadding * 2
-        // 좁은 화면(375pt)에서는 맨 위로까지 늘어난 끝이 화면 끝에 붙지 않게 왼쪽으로 당긴다.
-        // 맨 위로 유무와 상관없이 같은 값이라 칸 자리는 그대로다.
-        let fullWidth = baseWidth + DockMetrics.topItemWidth
-        let x = min((size.width - baseWidth) / 2, size.width - fullWidth - DockMetrics.minEdgeInset)
+        let count: CGFloat = showsTopItem ? 4 : 3
+        let width = count * DockMetrics.itemWidth + DockMetrics.barPadding * 2
         return CGRect(
-            x: x,
+            x: (size.width - width) / 2,
             y: size.height - dockBottomGap - DockMetrics.barHeight,
             width: width,
             height: DockMetrics.barHeight
@@ -526,11 +520,18 @@ public struct AppTabView: View {
             dockBar(in: size)
             dockCircle(in: size)
         }
+        .onAppear {
+            showsDockTopItem = isAwayFromTopOnListTab
+        }
+        .onChange(of: isAwayFromTopOnListTab) { _, isAway in
+            // 탭 바를 막 누른 뒤면 잡아 둔 시간이 끝날 때 맞춘다.
+            if dockTopItemHold == nil { showsDockTopItem = isAway }
+        }
     }
 
     private func dockBar(in size: CGSize) -> some View {
         let isShown = isBarShown
-        let showsTopItem = isAwayFromTopOnListTab
+        let showsTopItem = showsDockTopItem
         let rest = barFrame(showsTopItem: showsTopItem, in: size)
         // 숨길 땐 모양 그대로 화면 아래로 내린다.
         let frame = isShown ? rest : rest.offsetBy(dx: 0, dy: size.height - rest.minY + 24)
@@ -545,7 +546,7 @@ public struct AppTabView: View {
         }
         .padding(.horizontal, DockMetrics.barPadding)
         .fixedSize()
-        .frame(width: frame.width, height: frame.height, alignment: .leading)
+        .frame(width: frame.width, height: frame.height)
         // 3칸↔4칸으로 폭이 바뀌는 동안 칸이 유리 밖으로 비어져 나오지 않게 한다.
         .clipShape(Capsule())
         .glassEffect(.regular.interactive(), in: .capsule)
@@ -555,6 +556,17 @@ public struct AppTabView: View {
         .animation(Self.tabBarAnimation, value: isShown)
         .animation(Self.tabBarAnimation, value: showsTopItem)
         .animation(Self.tabBarAnimation, value: store.selectedTab)
+    }
+
+    /// 탭 바를 누른 뒤 1초 동안 칸 수를 그대로 둔다. 연달아 눌러도 손가락 밑 칸이 바뀌지 않고, 끝나면 그때 상태로 가운데에 다시 맞춘다.
+    private func holdDockTopItem() {
+        dockTopItemHold?.cancel()
+        dockTopItemHold = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            dockTopItemHold = nil
+            showsDockTopItem = isAwayFromTopOnListTab
+        }
     }
 
     @ViewBuilder
@@ -586,6 +598,7 @@ public struct AppTabView: View {
     private func dockTabItem(_ tab: AppTabFeature.Tab, title: String, asset: ImageAsset) -> some View {
         let isSelected = store.selectedTab == tab
         return Button {
+            holdDockTopItem()
             store.send(.view(.tabBarItemTapped(tab)))
         } label: {
             dockItemLabel(
@@ -609,15 +622,16 @@ public struct AppTabView: View {
 
     private var dockTopItem: some View {
         Button {
+            holdDockTopItem()
             store.send(.view(.scrollToTopTapped))
         } label: {
-            dockItemLabel(title: "맨 위로", icon: chevronUp, isSelected: false, width: DockMetrics.topItemWidth)
+            dockItemLabel(title: "맨 위로", icon: chevronUp, isSelected: false)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("맨 위로")
     }
 
-    private func dockItemLabel(title: String, icon: some View, isSelected: Bool, width: CGFloat = DockMetrics.itemWidth) -> some View {
+    private func dockItemLabel(title: String, icon: some View, isSelected: Bool) -> some View {
         VStack(spacing: 4) {
             icon
                 .frame(width: 24, height: 24)
@@ -626,7 +640,7 @@ public struct AppTabView: View {
                 .font(Font.pretendard.buttonS)
                 .foregroundStyle(isSelected ? Color.component.navibar.selected.label : Color.component.navibar.unselected.label)
         }
-        .frame(width: width, height: DockMetrics.itemHeight)
+        .frame(width: DockMetrics.itemWidth, height: DockMetrics.itemHeight)
         .contentShape(Capsule())
     }
 
