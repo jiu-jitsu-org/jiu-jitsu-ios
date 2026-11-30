@@ -31,6 +31,10 @@ public struct AppTabView: View {
     @State private var webSheetOpenTab: AppTabFeature.Tab?
     // 웹 시트의 딤이 깔린 탭. 시트가 내려가기 시작하면 webSheetOpenTab보다 먼저 비워, 머리줄 딤이 웹 딤과 함께 걷힌다.
     @State private var webSheetDimmedTab: AppTabFeature.Tab?
+    // 탭 바에 맨 위로 칸이 실제로 보이는지. 탭 바를 누른 직후엔 잠깐 그대로 둔다 —
+    // 4칸↔3칸이 바뀌며 가운데로 다시 맞춰지면 칸이 반 칸 밀려, 홈을 두 번 누를 때 대회가 눌리기 때문(#493).
+    @State private var showsDockTopItem = false
+    @State private var dockTopItemHold: Task<Void, Never>?
 
     private enum ScrollMetrics {
         // 이보다 위(맨 위 가까이)에선 늘 탭 바를 보인다.
@@ -516,11 +520,18 @@ public struct AppTabView: View {
             dockBar(in: size)
             dockCircle(in: size)
         }
+        .onAppear {
+            showsDockTopItem = isAwayFromTopOnListTab
+        }
+        .onChange(of: isAwayFromTopOnListTab) { _, isAway in
+            // 탭 바를 막 누른 뒤면 잡아 둔 시간이 끝날 때 맞춘다.
+            if dockTopItemHold == nil { showsDockTopItem = isAway }
+        }
     }
 
     private func dockBar(in size: CGSize) -> some View {
         let isShown = isBarShown
-        let showsTopItem = isAwayFromTopOnListTab
+        let showsTopItem = showsDockTopItem
         let rest = barFrame(showsTopItem: showsTopItem, in: size)
         // 숨길 땐 모양 그대로 화면 아래로 내린다.
         let frame = isShown ? rest : rest.offsetBy(dx: 0, dy: size.height - rest.minY + 24)
@@ -545,6 +556,17 @@ public struct AppTabView: View {
         .animation(Self.tabBarAnimation, value: isShown)
         .animation(Self.tabBarAnimation, value: showsTopItem)
         .animation(Self.tabBarAnimation, value: store.selectedTab)
+    }
+
+    /// 탭 바를 누른 뒤 1초 동안 칸 수를 그대로 둔다. 연달아 눌러도 손가락 밑 칸이 바뀌지 않고, 끝나면 그때 상태로 가운데에 다시 맞춘다.
+    private func holdDockTopItem() {
+        dockTopItemHold?.cancel()
+        dockTopItemHold = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            dockTopItemHold = nil
+            showsDockTopItem = isAwayFromTopOnListTab
+        }
     }
 
     @ViewBuilder
@@ -576,6 +598,7 @@ public struct AppTabView: View {
     private func dockTabItem(_ tab: AppTabFeature.Tab, title: String, asset: ImageAsset) -> some View {
         let isSelected = store.selectedTab == tab
         return Button {
+            holdDockTopItem()
             store.send(.view(.tabBarItemTapped(tab)))
         } label: {
             dockItemLabel(
@@ -599,6 +622,7 @@ public struct AppTabView: View {
 
     private var dockTopItem: some View {
         Button {
+            holdDockTopItem()
             store.send(.view(.scrollToTopTapped))
         } label: {
             dockItemLabel(title: "맨 위로", icon: chevronUp, isSelected: false)
