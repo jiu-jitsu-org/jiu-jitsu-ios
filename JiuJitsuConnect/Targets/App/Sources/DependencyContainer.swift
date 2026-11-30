@@ -42,6 +42,7 @@ public final class DependencyContainer {
     private let fcmTokenRefreshRelay = FCMTokenRefreshRelay()
     private let beltPromptStorage = BeltPromptStorage()
     private let notificationPromptStorage = NotificationPromptStorage()
+    private let guestBrowseStorage = GuestBrowseStorage()
     private let legacyHeaderPatternStorage = LegacyHeaderPatternStorage()
     private lazy var sharedNetworkService: NetworkService = DefaultNetworkService(
         tokenStorage: sharedTokenStorage,
@@ -238,6 +239,14 @@ public final class DependencyContainer {
         NotificationPromptClient(
             canPrompt: { self.notificationPromptStorage.canPrompt(now: $0) },
             snooze: { self.notificationPromptStorage.snooze(now: $0) }
+        )
+    }
+
+    public func configureGuestBrowseClient() -> GuestBrowseClient {
+        GuestBrowseClient(
+            isRemembered: { self.guestBrowseStorage.isRemembered() },
+            remember: { self.guestBrowseStorage.remember() },
+            forget: { self.guestBrowseStorage.forget() }
         )
     }
 
