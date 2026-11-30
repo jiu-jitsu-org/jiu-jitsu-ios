@@ -23,8 +23,10 @@ public struct MyAcademySettingFeature: Sendable {
     // 닉네임과 다른 점: 띄어쓰기(\s)와 실제 도장 이름에 흔한 기호(- & . , ( ) ' · /) 허용(QA A2-10).
     // 서버는 글자 종류를 따로 막지 않는다(길이 100만 검사) — 이모지 · 특수문자 남용만 앱에서 막는다.
     static let allowedSymbolsDescription = "- & . , ( ) ' · /"
+    // iOS 키보드의 스마트 구두점이 ' 를 ’ ‘ 로 바꿔 넣으므로 같은 글자로 받는다(QA I-2). 안내 문구에는 곧은 ' 만 적는다.
+    private static let smartApostrophes = "’‘"
     private static let academyNameRegex: NSRegularExpression? = {
-        let pattern = "^[a-zA-Z0-9가-힣\\s\\-&.,()'·/]*$"
+        let pattern = "^[a-zA-Z0-9가-힣\\s\\-&.,()'’‘·/]*$"
         return try? NSRegularExpression(pattern: pattern, options: .caseInsensitive)
     }()
     
@@ -205,6 +207,7 @@ public struct MyAcademySettingFeature: Sendable {
             return academyName.allSatisfy { character in
                 character.isLetter || character.isNumber || character.isWhitespace
                     || Self.allowedSymbolsDescription.contains(character)
+                    || Self.smartApostrophes.contains(character)
             }
         }
         

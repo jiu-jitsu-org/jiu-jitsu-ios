@@ -957,6 +957,16 @@ public struct CommunityFeature: Sendable {
             return .none
         }
 
+        // 글을 빠르게 두 번 누르면 같은 상세 열기가 잇달아 와 같은 화면이 두 겹 쌓인다(QA F5-1).
+        // 놓일 자리 맨 위에 같은 글이 막 열려 아직 첫 로딩 중이면 겹친 요청으로 보고 버린다.
+        let landing: SubviewContainer = container == .push && payload.presentation == .push ? .push : .modal
+        var isOpeningSamePage = false
+        if updateTopDetail(url: target, in: &state, container: landing, { isOpeningSamePage = $0.isLoading }),
+           isOpeningSamePage {
+            Log.trace("OPEN_SUBVIEW 무시(같은 글을 여는 중): \(payload.url)", category: .view, level: .info)
+            return .none
+        }
+
         let detail = subview(
             url: target,
             title: payload.title,

@@ -239,7 +239,22 @@ public struct AppFeature: Sendable {
                 state.pendingDeepLink != nil
             else { return .none }
             state.destination = .appTab(.init(authInfo: .guest))
-            return Self.consumePendingDeepLink(&state)
+            // 가입이 끝났을 수 있거나(QA I-3) 가입 시간이 만료돼(QA I-3b) 첫 화면으로 왔으면, 로그인 화면이 띄우려던 안내가
+            // 화면과 함께 사라지므로 탭 화면에서 띄운다.
+            let notice: ToastState?
+            switch action {
+            case .destination(.presented(.login(.path(.element(id: _, action: .nicknameSetting(.delegate(.signupMayHaveCompleted))))))):
+                notice = LoginFeature.signupMayHaveCompletedToast
+            case .destination(.presented(.login(.path(.element(id: _, action: .nicknameSetting(.delegate(.signupSessionExpired))))))):
+                notice = LoginFeature.signupSessionExpiredToast
+            default:
+                notice = nil
+            }
+            guard let notice else { return Self.consumePendingDeepLink(&state) }
+            return .concatenate(
+                Self.consumePendingDeepLink(&state),
+                .send(.destination(.presented(.appTab(.internal(.showToast(notice))))))
+            )
         }
         // 분석 기록(#423). 화면 흐름은 바꾸지 않고 지나가는 액션만 본다. 맨 위 화면(#425)을 바뀐 뒤 상태로 계산하도록 맨 끝에 둔다.
         Analytics()
