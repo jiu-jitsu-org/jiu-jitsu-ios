@@ -41,6 +41,10 @@ public struct NotificationSettingFeature: Sendable {
         // 저장을 시작하거나 끝낼 때마다 1씩 오른다. 다시 조회는 시작할 때의 값을 들고 가, 응답이 올 때 값이 다르면
         // 그 사이 저장이 오갔다는 뜻이라 늦게 온 옛 응답으로 화면·마지막 저장값을 되돌리지 않게 버린다.
         var saveGeneration = 0
+        // 마지막 저장 성공 뒤 이 화면에서 관심 대회 · 밸런스 게임 결과 알림을 건드렸는지.
+        // 끄고(저장 요청이 서버에 닿음) 곧바로 다시 켜면 화면 값이 마지막 저장값과 같아져도 서버는 꺼짐이라, 값 비교만으로는 빠뜨린다.
+        var isCompetitionAlertTouched = false
+        var isBalanceResultTouched = false
 
         var toast: ToastState?
 
@@ -57,7 +61,8 @@ public struct NotificationSettingFeature: Sendable {
         /// 화면에는 바뀌었지만 아직 서버 반영이 확인되지 않은 값(디바운스 대기·응답 대기 중).
         /// 화면이 닫히면 이 화면의 저장 요청도 취소되므로, 부모가 닫힐 때 이 값을 대신 저장한다.
         var unsavedSetting: NoticeSettingUpdate? {
-            guard isLoaded, currentSetting != lastSavedSetting else { return nil }
+            // 저장 대기·진행 중이면 화면 값이 마지막 저장값과 같아도 앞 요청이 서버를 바꿨을 수 있어 함께 넘긴다.
+            guard isLoaded, isSaving || currentSetting != lastSavedSetting else { return nil }
             return settingUpdate
         }
 
@@ -65,8 +70,8 @@ public struct NotificationSettingFeature: Sendable {
         fileprivate var settingUpdate: NoticeSettingUpdate {
             NoticeSettingUpdate(
                 currentSetting,
-                includesCompetition: isCompetitionAlertEnabled != lastSavedSetting?.competitionEnabled,
-                includesBalanceResult: isBalanceResultNotificationEnabled != lastSavedSetting?.balanceResultEnabled
+                includesCompetition: isCompetitionAlertTouched || isCompetitionAlertEnabled != lastSavedSetting?.competitionEnabled,
+                includesBalanceResult: isBalanceResultTouched || isBalanceResultNotificationEnabled != lastSavedSetting?.balanceResultEnabled
             )
         }
 
@@ -211,11 +216,13 @@ public struct NotificationSettingFeature: Sendable {
                 // 기기 알림 안내는 저장이 성공한 뒤에 띄운다(updateSettingResponse).
                 guard state.isLoaded else { return .none }
                 state.isCompetitionAlertEnabled = isOn
+                state.isCompetitionAlertTouched = true
                 return .send(.internal(.triggerUpdateSetting))
 
             case let .view(.balanceResultNotificationToggled(isOn)):
                 guard state.isLoaded else { return .none }
                 state.isBalanceResultNotificationEnabled = isOn
+                state.isBalanceResultTouched = true
                 return .send(.internal(.triggerUpdateSetting))
 
             // MARK: - Internal Actions
@@ -245,8 +252,10 @@ public struct NotificationSettingFeature: Sendable {
                 if state.isLoaded, let lastSaved = state.lastSavedSetting,
                    state.isSaving || state.currentSetting != lastSaved {
                     // 밸런스 게임 결과 알림도 다른 기기가 바꿨을 수 있어 같은 방식으로 맞춘다(#511).
-                    let adoptsCompetition = state.isCompetitionAlertEnabled == lastSaved.competitionEnabled
-                    let adoptsBalanceResult = state.isBalanceResultNotificationEnabled == lastSaved.balanceResultEnabled
+                    let adoptsCompetition = !state.isCompetitionAlertTouched
+                        && state.isCompetitionAlertEnabled == lastSaved.competitionEnabled
+                    let adoptsBalanceResult = !state.isBalanceResultTouched
+                        && state.isBalanceResultNotificationEnabled == lastSaved.balanceResultEnabled
                     guard adoptsCompetition || adoptsBalanceResult else { return .none }
                     if adoptsCompetition { state.isCompetitionAlertEnabled = setting.competitionEnabled }
                     if adoptsBalanceResult { state.isBalanceResultNotificationEnabled = setting.balanceResultEnabled }
@@ -281,6 +290,9 @@ public struct NotificationSettingFeature: Sendable {
                 state.isSaving = false
                 state.saveGeneration += 1
                 // 관심 대회 알림을 보내지 않았으면 응답 값은 웹이 바꾼 서버 값일 수 있다 — 이 화면에서 건드리지 않았다면 그 값으로 맞춘다.
+                // 응답이 왔다는 건 그 뒤 새 토글이 없었다는 뜻(새 토글은 이 요청을 취소한다) — 건드림 표시를 내린다.
+                state.isCompetitionAlertTouched = false
+                state.isBalanceResultTouched = false
                 if update.competitionEnabled == nil,
                    state.isCompetitionAlertEnabled == state.lastSavedSetting?.competitionEnabled {
                     state.isCompetitionAlertEnabled = setting.competitionEnabled
@@ -290,15 +302,19 @@ public struct NotificationSettingFeature: Sendable {
                    state.isBalanceResultNotificationEnabled == state.lastSavedSetting?.balanceResultEnabled {
                     state.isBalanceResultNotificationEnabled = setting.balanceResultEnabled
                 }
+                // 이 화면에서 건드린 값은 같아도 보내므로(I-1), 저장 전 값이 꺼짐이었는지 따로 본다.
+                let wasCompetitionAlertOff = state.lastSavedSetting?.competitionEnabled != true
                 state.lastSavedSetting = setting
-                // 관심 대회 알림을 켜서 저장했으면(보낸 값은 바뀐 때만 있으니 꺼짐 → 켜짐), 기기 알림이 꺼져 있을 때
+                // 관심 대회 알림을 꺼짐 → 켜짐으로 저장했으면, 기기 알림이 꺼져 있을 때
                 // 알림이 오지 않으니 웹의 '알림 받기'와 같은 안내를 부모가 띄운다.
-                guard update.competitionEnabled == true, setting.competitionEnabled else { return .none }
+                guard update.competitionEnabled == true, setting.competitionEnabled, wasCompetitionAlertOff else { return .none }
                 return .send(.delegate(.competitionAlertTurnedOn))
 
             case let .internal(.updateSettingResponse(_, .failure(error))):
                 state.isSaving = false
                 state.saveGeneration += 1
+                state.isCompetitionAlertTouched = false
+                state.isBalanceResultTouched = false
                 Log.trace("알림 설정 저장 실패: \(error)", category: .network, level: .error)
                 // 화면 값과 서버 값이 어긋나지 않도록 마지막으로 저장된 값으로 되돌린다(#61).
                 if let lastSaved = state.lastSavedSetting {
