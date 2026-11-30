@@ -199,6 +199,7 @@ public struct AppTabFeature: Sendable {
     @Dependency(\.pushNotificationClient) var pushNotificationClient
     @Dependency(\.continuousClock) var clock
     @Dependency(\.analyticsClient) var analyticsClient
+    @Dependency(\.guestBrowseClient) var guestBrowseClient
 
     public var body: some ReducerOf<Self> {
         Scope(state: \.home, action: \.home) {
@@ -577,6 +578,8 @@ public struct AppTabFeature: Sendable {
                 state.isLoggingOut = false
                 Self.resetToGuest(&state)
                 return .merge(
+                    // 다음 실행엔 로그인 화면부터(#526).
+                    .run { [guestBrowseClient] _ in guestBrowseClient.forget() },
                     // 로그아웃을 기다리는 동안 웹 상태는 이전 토큰을 들고 있어 다시 그려질 때 쿠키를 되살릴 수 있다.
                     // 웹 상태를 게스트로 바꾼 뒤 한 번 더 지운다(#372).
                     .concatenate(
@@ -710,6 +713,8 @@ public struct AppTabFeature: Sendable {
                         .send(.myPage(.internal(.loadProfile))),
                         syncWeb,
                         Self.noticeIfRestored(newAuthInfo),
+                        // 로그인한 사람에게 둘러보기 기록이 남으면, 나중에 만료됐을 때 만료 안내 없이 게스트 홈이 열린다(#526).
+                        .run { [guestBrowseClient] _ in guestBrowseClient.forget() },
                         .run { _ in
                             await FCMAppInfoSync.syncAfterLoginSuccess(
                                 firebaseClient: self.firebaseClient,

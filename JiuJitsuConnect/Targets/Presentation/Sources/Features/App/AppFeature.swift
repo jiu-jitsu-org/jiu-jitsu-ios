@@ -84,6 +84,7 @@ public struct AppFeature: Sendable {
     @Dependency(\.appVersionClient) var appVersionClient
     @Dependency(\.openURL) var openURL
     @Dependency(\.date) var date
+    @Dependency(\.guestBrowseClient) var guestBrowseClient
 
     public var body: some ReducerOf<Self> {
         Reduce { state, action in
@@ -160,13 +161,15 @@ public struct AppFeature: Sendable {
                     state.greeting = state.pendingDeepLink == nil ? .playing : nil
                     // 인사 중에는 홈이 안 보이는 탭을 띄우지 않게 알려 둔다(#271)
                     state.destination = .appTab(.init(authInfo: authInfo, isGreetingShowing: state.greeting != nil))
+                    // 가입 완료 화면에서 [홈으로] 전에 앱을 끄면 didSignup 없이 로그인된 채라, 둘러보기 기록은 여기서도 지운다(#526).
+                    let forgetGuestBrowse: Effect<Action> = .run { [guestBrowseClient] _ in guestBrowseClient.forget() }
                     // 앱 진입 FCM sync: 로그인 상태일 때만 실행 (취소되지 않음).
                     // 인사 중이면 인사가 끝날 때까지 미룬다(#216). 권한 창은 #333부터 여기서 뜨지 않는다
                     if state.greeting != nil {
                         state.isLaunchSyncDeferred = true
-                        return Self.consumePendingDeepLink(&state)
+                        return .merge(Self.consumePendingDeepLink(&state), forgetGuestBrowse)
                     }
-                    return .merge(Self.consumePendingDeepLink(&state), launchSync())
+                    return .merge(Self.consumePendingDeepLink(&state), launchSync(), forgetGuestBrowse)
                 } else if state.pendingDeepLink != nil {
                     // 공유 링크로 들어온 비로그인 사용자. 게시글 상세는 비로그인 접근 가능 정책이라
                     // 로그인 화면을 세우지 않고 게스트로 바로 글을 보여준다.
@@ -176,6 +179,12 @@ public struct AppFeature: Sendable {
                     appTab.isSessionExpiredAlertPresented = isSessionExpired
                     state.destination = .appTab(appTab)
                     return Self.consumePendingDeepLink(&state)
+                } else if !isSessionExpired, guestBrowseClient.isRemembered() {
+                    // 첫 화면에서 둘러보기를 고른 적이 있으면 로그인 화면을 건너뛴다(#526).
+                    // 만료됐으면 기록보다 만료 안내(#373)가 먼저다 — 아래 로그인 화면으로 간다.
+                    // 첫 화면을 정해야 해서 Effect가 아니라 여기서 바로 읽는다(UserDefaults 한 번).
+                    state.destination = .appTab(.init(authInfo: .guest))
+                    return .none
                 } else {
                     state.destination = .login(.init())
                     guard isSessionExpired else { return .none }
@@ -196,6 +205,7 @@ public struct AppFeature: Sendable {
                 return .merge(
                     Self.consumePendingDeepLink(&state),
                     restoredNotice,
+                    .run { [guestBrowseClient] _ in guestBrowseClient.forget() },
                     .run { _ in
                         await FCMAppInfoSync.syncAfterLoginSuccess(
                             firebaseClient: self.firebaseClient,
@@ -206,7 +216,11 @@ public struct AppFeature: Sendable {
 
             case .destination(.presented(.login(.delegate(.skipLogin)))):
                 state.destination = .appTab(.init(authInfo: .guest))
-                return Self.consumePendingDeepLink(&state)
+                // 첫 화면의 둘러보기만 남긴다(#526). 앱 안 로그인 창의 같은 버튼은 AppTab의 loginCover라 여기 오지 않는다.
+                return .merge(
+                    Self.consumePendingDeepLink(&state),
+                    .run { [guestBrowseClient] _ in guestBrowseClient.remember() }
+                )
 
             default:
                 return .none

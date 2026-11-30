@@ -49,6 +49,8 @@ extension AppTabFeature {
         Self.resetToGuest(&state)
         return .merge(
             Self.broadcastLoggedOut(),
+            // 다음 실행엔 로그인 화면부터(#526).
+            .run { [guestBrowseClient] _ in guestBrowseClient.forget() },
             .cancel(id: CancelID.notificationPermission),
             .cancel(id: CancelID.deviceTokenSync),
             .cancel(id: CancelID.webTokenRefresh),
