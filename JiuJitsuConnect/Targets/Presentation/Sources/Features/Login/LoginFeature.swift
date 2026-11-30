@@ -36,6 +36,17 @@ public struct LoginFeature: Sendable {
         public init() {}
     }
     
+    /// 응답을 못 받은 가입이 서버에선 끝났을 수 있다는 안내(QA A5-7). 받아 둔 링크로 탭 화면에 넘어갈 때도 같은 안내를 띄운다(QA I-3).
+    /// 토스트마다 새 id가 필요해 매번 만든다.
+    static var signupMayHaveCompletedToast: ToastState {
+        ToastState(message: "가입이 이미 끝났을 수 있어요. 같은 계정으로 다시 로그인해 주세요", status: .info)
+    }
+
+    /// 임시 토큰 만료로 가입이 중단됐다는 안내. 받아 둔 링크로 탭 화면에 넘어갈 때도 같은 안내를 띄운다(QA I-3b).
+    static var signupSessionExpiredToast: ToastState {
+        ToastState(message: "시간이 지나 가입이 중단됐어요. 다시 로그인해 주세요", status: .info)
+    }
+
     public enum Action: Sendable {
         case view(ViewAction)
         case `internal`(InternalAction)
@@ -213,14 +224,14 @@ public struct LoginFeature: Sendable {
                 case .element(id: _, action: .nicknameSetting(.delegate(.signupSessionExpired))):
                     state.tempToken = nil
                     state.path.removeAll()
-                    return .send(.internal(.showToast(.init(message: "시간이 지나 가입이 중단됐어요. 다시 로그인해 주세요", status: .info))))
+                    return .send(.internal(.showToast(Self.signupSessionExpiredToast)))
 
                     // 응답을 못 받은 가입이 서버에선 끝났던 것으로 보임(QA A5-7) — 이 임시 토큰으로는 더 못 한다.
                     // 첫 화면으로 돌려 같은 계정으로 다시 로그인하게 한다. 그러면 기존 회원으로 바로 들어간다.
                 case .element(id: _, action: .nicknameSetting(.delegate(.signupMayHaveCompleted))):
                     state.tempToken = nil
                     state.path.removeAll()
-                    return .send(.internal(.showToast(.init(message: "가입이 이미 끝났을 수 있어요. 같은 계정으로 다시 로그인해 주세요", status: .info))))
+                    return .send(.internal(.showToast(Self.signupMayHaveCompletedToast)))
 
                     // 가입을 그만둠(#368) — 임시 토큰을 버리고 로그인 첫 화면으로. 그다음은 부모가 정한다
                     // (앱 첫 화면은 로그인 화면에 머물고, 앱 안 로그인 창은 둘러보기처럼 닫힌다).
