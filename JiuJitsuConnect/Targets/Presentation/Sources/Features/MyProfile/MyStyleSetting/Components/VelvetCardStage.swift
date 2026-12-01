@@ -65,7 +65,8 @@ struct VelvetCardStage: View {
     private var belt: BeltRank { beltRank ?? .white }
 
     var body: some View {
-        TimelineView(.animation(paused: !isVisible)) { context in
+        // 동작 줄이기면 도는 것이 없어 자주 그릴 까닭이 없다 — 고른 카드로 옮겨 서는 것만 보이면 된다
+        TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : nil, paused: !isVisible)) { context in
             let frame = model.step(now: context.date.timeIntervalSinceReferenceDate, reduceMotion: reduceMotion)
             ZStack {
                 glow(opacity: frame.glow)
@@ -168,7 +169,7 @@ struct VelvetCardStage: View {
             }
             .onEnded { value in
                 let request = model.pointerEnded(
-                    location: value.location,
+                    translation: value.translation,
                     now: Date.now.timeIntervalSinceReferenceDate,
                     reduceMotion: reduceMotion
                 )
@@ -177,6 +178,7 @@ struct VelvetCardStage: View {
     }
 
     private func requestSelect(_ index: Int) {
+        guard !styles.isEmpty else { return }
         let clamped = min(max(0, index), styles.count - 1)
         guard clamped != selectedIndex else { return }
         onSelect(clamped)
@@ -228,11 +230,14 @@ final class VelvetStageModel {
     /// 누르기 시작한 손
     private struct Pointer {
         var index: Int
-        var startX: CGFloat
+        var start: CGPoint
         var lastX: CGFloat
-        var moved: CGFloat = 0
         var isCenter: Bool
         var wasSpinning: Bool
+        /// 가운데 카드를 옆으로 끌어 손으로 돌리는 중
+        var isRotating = false
+        /// 위아래로 밀어 스크롤하는 손 — 누르기 · 넘기기로 보지 않는다
+        var isScrolling = false
     }
 
     private enum Metrics {
@@ -310,7 +315,7 @@ final class VelvetStageModel {
                     slot.rotation = spin.to
                     slot.spinTo = nil
                 }
-            } else if isCenter && slot.spins && !isDragging {
+            } else if isCenter && slot.spins && !isDragging && !reduceMotion {
                 slot.speed += (Metrics.spinSpeed - slot.speed) * min(1, delta * 1.6)
                 slot.rotation += slot.speed * delta
             } else if !isCenter {
@@ -337,7 +342,6 @@ final class VelvetStageModel {
                     opacity = min(1, max(0, (introProgress - 0.25) * 2))
                 }
             }
-            if reduceMotion && slot.spins { rotation = 0 }
 
             let lift = slot.lift
             var frame = SlotFrame()
@@ -418,7 +422,9 @@ final class VelvetStageModel {
         cardHalfWidth: CGFloat,
         now: TimeInterval
     ) {
-        if pointer == nil {
+        // 새 손이면(앞 손이 스크롤에 빼앗겨 끝나지 않았어도) 처음부터 잰다
+        if pointer?.start != start {
+            isDragging = false
             let offset = start.x - centerX
             let index: Int
             if abs(offset) <= cardHalfWidth {
@@ -430,21 +436,30 @@ final class VelvetStageModel {
             let isCenter = index == target
             pointer = Pointer(
                 index: index,
-                startX: start.x,
+                start: start,
                 lastX: start.x,
                 isCenter: isCenter,
-                wasSpinning: isCenter && slots[target].spins
+                wasSpinning: isCenter && slots.indices.contains(target) && slots[target].spins
             )
-            if isCenter {
-                isDragging = true
-                slots[target].spinTo = nil
-            }
         }
         guard var pointer else { return }
-        pointer.moved = max(pointer.moved, abs(translation.width))
-        if pointer.isCenter && pointer.moved > Metrics.tapSlop, slots.indices.contains(pointer.index) {
-            slots[pointer.index].spins = false
-            slots[pointer.index].speed = 0
+        let horizontal = abs(translation.width)
+        let vertical = abs(translation.height)
+
+        if !pointer.isRotating && !pointer.isScrolling {
+            if vertical > Metrics.tapSlop && vertical >= horizontal {
+                pointer.isScrolling = true
+            } else if pointer.isCenter && horizontal > Metrics.tapSlop, slots.indices.contains(pointer.index) {
+                // 옆으로 끌기 시작했을 때만 손으로 잡는다 — 그 전까지는 돌던 동작을 그대로 둔다
+                pointer.isRotating = true
+                pointer.lastX = location.x
+                isDragging = true
+                slots[pointer.index].spinTo = nil
+                slots[pointer.index].spins = false
+                slots[pointer.index].speed = 0
+            }
+        }
+        if pointer.isRotating, slots.indices.contains(pointer.index) {
             slots[pointer.index].rotation += Double(location.x - pointer.lastX) * Metrics.dragSensitivity
             pointer.lastX = location.x
         }
@@ -452,30 +467,34 @@ final class VelvetStageModel {
     }
 
     /// 손을 뗐을 때. 다른 카드를 골라야 하면 그 번호를 돌려준다(실제로 옮기는 건 `go`).
-    func pointerEnded(location: CGPoint, now: TimeInterval, reduceMotion: Bool) -> Int? {
+    func pointerEnded(translation: CGSize, now: TimeInterval, reduceMotion: Bool) -> Int? {
         guard let pointer else { return nil }
         self.pointer = nil
         isDragging = false
+        guard !pointer.isScrolling else { return nil }
 
+        let isTap = (translation.width * translation.width + translation.height * translation.height).squareRoot() <= Metrics.tapSlop
         if pointer.isCenter {
             guard slots.indices.contains(pointer.index) else { return nil }
             var slot = slots[pointer.index]
-            if pointer.moved > Metrics.tapSlop || pointer.wasSpinning {
+            if pointer.isRotating || (isTap && pointer.wasSpinning) {
                 // 멈추고 가까운 면(앞 · 뒤)으로 돌아온다
                 slot.spins = false
                 slot.speed = 0
                 let face = (slot.rotation / 180).rounded() * 180
                 slot.spinTo = SpinTo(from: slot.rotation, to: face, start: now, duration: reduceMotion ? 0.001 : Metrics.settleDuration)
-            } else {
+            } else if isTap {
                 slot.spins = true
             }
             slots[pointer.index] = slot
             return nil
         }
-        if pointer.moved > Metrics.swipeDistance {
-            return target + (location.x < pointer.startX ? 1 : -1)
+        // 들어오는 동안엔 옆 카드가 아직 안 보여 고르지 않는다
+        if let introStart, !reduceMotion, now - introStart < Metrics.introDuration { return nil }
+        if abs(translation.width) > Metrics.swipeDistance {
+            return target + (translation.width < 0 ? 1 : -1)
         }
-        return pointer.index >= 0 ? pointer.index : nil
+        return isTap && pointer.index >= 0 ? pointer.index : nil
     }
 
     private static func ease(_ progress: Double) -> Double {
@@ -536,6 +555,7 @@ struct VelvetStageBackground: View {
         .accessibilityHidden(true)
         .onAppear { drifting = !reduceMotion }
         .onDisappear { drifting = false }
+        .onChange(of: reduceMotion) { _, reduce in drifting = !reduce }
     }
 
     /// 왼쪽 위 조명과 아래쪽 그늘
