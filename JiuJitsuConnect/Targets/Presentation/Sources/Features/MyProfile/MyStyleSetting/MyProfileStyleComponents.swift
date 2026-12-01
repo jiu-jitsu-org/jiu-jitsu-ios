@@ -133,7 +133,11 @@ public struct MyProfileStyleSectionView: View {
         return Button {
             cardTapped(item.type)
         } label: {
-            FlipCard(angle: showsOpen ? 0 : (lifted ? Metrics.hintAngle : Metrics.flipAngle)) {
+            VelvetFlipCard(
+                angle: showsOpen ? 0 : (lifted ? Metrics.hintAngle : Metrics.flipAngle),
+                size: CGSize(width: cardWidth, height: cardHeight),
+                beltRank: beltRank
+            ) {
                 FavoriteStyleCardFront(
                     category: item.type.title,
                     style: item.style,
@@ -254,33 +258,75 @@ public struct MyProfileStyleSectionView: View {
 // MARK: - FavoriteStyleCard
 
 private enum FavoriteStyleCardMetrics {
-    static let cornerRadius: CGFloat = 24
+    static let cornerRadius: CGFloat = 18
+    /// 그림 · 안쪽 테두리를 카드 끝에서 띄우는 거리
+    static let inset: CGFloat = 4
 }
 
-/// 뒷면 — 로고와 분류만. 무엇을 골랐는지는 적지 않는다.
+/// 설정 화면 큰 카드처럼 띠 색 두께와 조명을 입힌 채 세로축으로 돈다(#531).
+///
+/// 각도를 애니메이션 값으로 받아, 도는 도중 정확히 옆면을 지날 때 보이는 면을 바꾼다.
+private struct VelvetFlipCard<Front: View, Back: View>: View, Animatable {
+    /// 0 = 앞면, 180 = 뒷면
+    var angle: Double
+    let size: CGSize
+    let beltRank: BeltRank?
+    @ViewBuilder let front: Front
+    @ViewBuilder let back: Back
+
+    nonisolated var animatableData: Double {
+        get { angle }
+        set { angle = newValue }
+    }
+
+    var body: some View {
+        // 큰 카드(250pt)와 같은 비율로 두께 · 원근을 줄인다
+        let unit = size.width / StyleCardMetrics.size.width
+        VelvetCard3D(
+            size: size,
+            cornerRadius: FavoriteStyleCardMetrics.cornerRadius,
+            thickness: max(1.5, StyleCardMetrics.thickness * unit),
+            edge: (beltRank ?? .white).velvet.edge,
+            space: VelvetSpace(rotation: angle, perspective: max(1, 1100 * unit))
+        ) {
+            front
+        } back: {
+            back
+        }
+    }
+}
+
+/// 뒷면 — 큰 카드 뒷면처럼 먹색 바탕에 로고와 분류만. 무엇을 골랐는지는 적지 않는다.
 private struct FavoriteStyleCardBack: View {
     let category: String
 
     var body: some View {
-        StyleCardBackSurface(cornerRadius: FavoriteStyleCardMetrics.cornerRadius)
-            .overlay {
-                // 큰 카드 뒷면처럼 로고 · 글자를 한 단계 줄였다(#495)
-                VStack(spacing: 7) {
-                    Assets.Splash.logo.swiftUIImage
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 40)
+        ZStack {
+            Color(hex: "#232323")
 
-                    // 뒷면 무늬 위에서도 읽히게 흐리지 않는다(QA A6-10)
-                    Text(category)
-                        .font(.pretendard.custom(weight: .medium, size: 11))
-                        .foregroundStyle(Color.white)
-                }
+            RoundedRectangle(cornerRadius: FavoriteStyleCardMetrics.cornerRadius - FavoriteStyleCardMetrics.inset)
+                .strokeBorder(Color.white.opacity(0.17), lineWidth: 1)
+                .padding(FavoriteStyleCardMetrics.inset + 1)
+
+            VStack(spacing: 7) {
+                Assets.Splash.logo.swiftUIImage
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 40)
+                    .foregroundStyle(Color(hex: "#A8A8A8"))
+
+                // 먹색 위에서도 읽히게 흐리지 않는다(QA A6-10)
+                Text(category)
+                    .font(.pretendard.custom(weight: .medium, size: 11))
+                    .foregroundStyle(Color.white)
             }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: FavoriteStyleCardMetrics.cornerRadius))
     }
 }
 
-/// 앞면 — 설정 화면 큰 카드처럼 내 띠 색을 옅게 푼 바탕에 내 띠 캐릭터 · 분류 · 이름
+/// 앞면 — 설정 화면 큰 카드처럼 흰 카드 위에 내 띠 벨벳 그림, 아래 분류 · 이름
 private struct FavoriteStyleCardFront: View {
     let category: String
     let style: (any StyleSelectable)?
@@ -300,31 +346,37 @@ private struct FavoriteStyleCardFront: View {
 
     private func filled(_ style: any StyleSelectable) -> some View {
         let belt = beltRank ?? .white
-        let tone = belt.styleCardTone
 
         return VStack(spacing: 0) {
-            style.poseImage(belt: belt).swiftUIImage
-                .resizable()
-                .scaledToFit()
+            // 벨벳 그림은 바탕까지 한 장이라 칸을 꽉 채우고 위아래만 잘라 낸다
+            Color.clear
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay {
+                    style.velvetArt(belt: belt).swiftUIImage
+                        .resizable()
+                        .scaledToFill()
+                }
+                .clipShape(RoundedRectangle(cornerRadius: FavoriteStyleCardMetrics.cornerRadius - FavoriteStyleCardMetrics.inset))
+                .accessibilityHidden(true)
+                .padding(.bottom, 6)
 
             Text(category)
                 .font(.pretendard.custom(weight: .medium, size: 11))
-                .foregroundStyle(tone.text)
+                .foregroundStyle(Color(hex: "#8D8D8D"))
 
             Text(style.fullTitle)
                 .font(.cookieRun.custom(weight: .black, size: 15))
-                .foregroundStyle(tone.title)
+                .foregroundStyle(Color(hex: "#111111"))
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 6)
-        .padding(.top, 6)
-        .padding(.bottom, 10)
+        .padding(.horizontal, FavoriteStyleCardMetrics.inset)
+        .padding(.top, FavoriteStyleCardMetrics.inset)
+        .padding(.bottom, 9)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(tone.background)
+        .background(Color.white)
     }
 
     private var empty: some View {

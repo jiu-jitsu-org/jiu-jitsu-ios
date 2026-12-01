@@ -14,10 +14,10 @@ import Domain
 public struct MyStyleSettingView: View {
     @Bindable var store: StoreOf<MyStyleSettingFeature>
 
-    /// 카드가 앞면으로 돌아 조명이 켜진 단계. 단계(포지션 · 기술 · 서브미션)마다 처음 한 번만 돈다.
+    /// 카드가 처음 들어오는 동작(멀리서 세 바퀴)을 마친 단계. 단계(포지션 · 기술 · 서브미션)마다 처음 한 번만 한다.
     ///
-    /// 가입 흐름은 화면을 그대로 둔 채 단계만 바꾼다. 켜짐 여부(Bool)를 단계가 바뀐 뒤 끄면
-    /// 새 카드가 아직 켜진 값으로 만들어져 돌지 않으므로, 어느 단계에서 켜졌는지를 기억한다.
+    /// 가입 흐름은 화면을 그대로 둔 채 단계만 바꾼다. 마친 여부(Bool)를 단계가 바뀐 뒤 끄면
+    /// 새 카드가 아직 마친 값으로 만들어져 들어오지 않으므로, 어느 단계에서 마쳤는지를 기억한다.
     @State private var revealedType: MyStyleSettingType?
 
     private var isRevealed: Bool { revealedType == store.settingType }
@@ -30,11 +30,6 @@ public struct MyStyleSettingView: View {
     @State private var lineHighlightTask: Task<Void, Never>?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// 동작 줄이기를 켰으면 조명이 바로 켜진다
-    private var lightAnimation: Animation? {
-        reduceMotion ? nil : .easeInOut(duration: StageMetrics.lightDuration)
-    }
 
     public init(store: StoreOf<MyStyleSettingFeature>) {
         self.store = store
@@ -76,16 +71,14 @@ public struct MyStyleSettingView: View {
     }
 
     private enum StageMetrics {
-        static let background = Color(hex: "#1E1E1E")
-        static let dimmedText = Color.white.opacity(0.6)
-        static let cardSize = CGSize(width: 262, height: 394)
+        static let cardSize = StyleCardMetrics.size
         static let topSpacing: CGFloat = 26
         static let cardToLineSpacing: CGFloat = 29
         /// 아래 고르는 줄 높이(`selectedStylesPreview`)
         static let lineHeight: CGFloat = 120
-        static let lightDuration: Double = 0.7
-        /// 조명이 켜지기 전 카드는 어둠 속에 있다
-        static let unlitBrightness: Double = -0.35
+        /// '나중에' — 밝은 홀로그램 바탕에서도 읽히게 반투명 짙은 바탕을 깐다
+        static let laterBackground = Color(hex: "#14092A").opacity(0.45)
+        static let laterBorder = Color.white.opacity(0.18)
         /// 카드 바꾸기 — 새 카드가 누른 칸에서 떠올라 제자리로 온다
         static let swapAnimation: Animation = .spring(duration: 0.5, bounce: 0.15)
         /// 동작 줄이기를 켰으면 크기 · 자리는 그대로 두고 짧게 겹쳐 바꾼다
@@ -113,29 +106,11 @@ public struct MyStyleSettingView: View {
                     .frame(height: 59) // 버튼 높이만큼 공간 확보
             }
             
-            // 그라데이션 배경 (화면 하단에서 위로)
-            VStack(spacing: 0) {
-                Spacer()
-                LinearGradient(
-                    stops: [
-                        Gradient.Stop(color: StageMetrics.background.opacity(0), location: 0.0),
-                        Gradient.Stop(color: StageMetrics.background, location: 1.0)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: 73)
-                .frame(maxWidth: .infinity)
-                
-                Spacer()
-                    .frame(height: 38)
-            }
-            .allowsHitTesting(false)
-            
             // 완료 버튼
             completeButton
         }
-        .background(StageMetrics.background)
+        // 내 띠 색 홀로그램 바탕 — 아래쪽은 바탕이 어두워져 완료 버튼 뒤가 가라앉는다
+        .background(VelvetStageBackground(beltRank: store.beltRank))
         // 아래 '완료' 버튼을 가리지 않도록 버튼 위에 띄운다.
         .toast(
             store.toast,
@@ -154,7 +129,7 @@ public struct MyStyleSettingView: View {
             ToolbarItem(placement: .principal) {
                 Text("최애 \(store.settingType.title)")
                     .font(.pretendard.custom(weight: .semiBold, size: 17))
-                    .foregroundStyle(StageMetrics.dimmedText)
+                    .foregroundStyle(Color.white)
             }
 
             ToolbarItem(placement: .topBarLeading) {
@@ -211,24 +186,24 @@ public struct MyStyleSettingView: View {
     }
 
     private func styleCardsView(scale: CGFloat) -> some View {
-        let currentStyle = store.selectedFavoriteStyle
+        let styles = store.availableStyles
+        let selectedIndex = styles.firstIndex { $0.id == store.selectedFavoriteStyle?.id }
 
-        // 바꿀 때 이전 카드와 새 카드가 잠깐 겹쳐 지나가도록 ZStack에 둔다
+        // 고른 것을 풀거나 처음 고를 때 이전 카드와 새 카드가 잠깐 겹쳐 지나가도록 ZStack에 둔다
         return ZStack {
-            if let style = currentStyle {
-                // 선택된 스타일 카드 (플립 가능)
-                FlippableStyleCard(
+            if let selectedIndex {
+                // 고른 카드가 가운데서 돌고 양옆 카드가 비켜 선다. 옆 카드를 누르거나 밀어 바꾼다.
+                VelvetCardStage(
                     category: store.settingType.title,
-                    style: style,
+                    styles: styles,
+                    selectedIndex: selectedIndex,
                     beltRank: store.beltRank,
-                    playsIntro: !isRevealed,
-                    onRevealed: {
-                        withAnimation(lightAnimation) { revealedType = store.settingType }
-                    }
+                    entrance: isRevealed ? .select : .intro,
+                    onSelect: { styleTapped(styles[$0]) }
                 )
-                .brightness(isRevealed ? 0 : StageMetrics.unlitBrightness)
-                // 다른 카드를 고르거나 다음 단계(기술 · 서브미션)로 넘어가면 새 카드로 바뀐다
-                .id("\(store.settingType.title)-\(style.id)")
+                .onAppear { revealedType = store.settingType }
+                // 다음 단계(기술 · 서브미션)로 넘어가면 새 무대로 바뀐다. 같은 단계 안에서 바꾸면 무대 안에서 옮겨 간다.
+                .id(store.settingType)
                 .transition(cardSwapTransition)
             } else {
                 // 아무것도 안 골랐을 때 — '선택하기'를 누르면 고르지 않고 아래 줄만 강조한다(QA A6-5)
@@ -238,11 +213,6 @@ public struct MyStyleSettingView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: StageMetrics.cardSize.height)
-        .background {
-            StageLight(cardSize: StageMetrics.cardSize, cornerRadius: StyleCardMetrics.cornerRadius)
-                .opacity(isRevealed && currentStyle != nil ? 1 : 0)
-                .animation(lightAnimation, value: currentStyle == nil)
-        }
         .scaleEffect(scale)
         .frame(height: StageMetrics.cardSize.height * scale)
         .onGeometryChange(for: CGRect.self) { proxy in
@@ -277,6 +247,8 @@ public struct MyStyleSettingView: View {
         endLineHighlight()
         let current = store.selectedFavoriteStyle
         guard current?.id != style?.id else { return }
+        // 빈 카드에서 처음 고르면 멀리서 세 바퀴 돌지 않고, 고른 칸에서 떠올라 한 바퀴 돈다
+        if current == nil { revealedType = store.settingType }
         let action: MyStyleSettingFeature.Action = style.map { .view(.styleCardTapped($0)) } ?? .view(.noneCardTapped)
         guard !reduceMotion else {
             store.send(action, animation: StageMetrics.reducedSwapAnimation)
@@ -360,12 +332,13 @@ public struct MyStyleSettingView: View {
             // 다른 화면의 미루기 버튼(알림 · 벨트 묻기 · 업데이트)과 같은 말로 쓴다(QA A7-13)
             Text("나중에")
                 .font(Font.pretendard.buttonS)
-                .foregroundStyle(StageMetrics.dimmedText)
+                .foregroundStyle(Color.white)
                 .lineLimit(1)
                 .fixedSize()
-                .padding(.horizontal, 4)
-                .padding(.vertical, 9)
+                .padding(.horizontal, 13)
                 .frame(height: 32)
+                .background(StageMetrics.laterBackground, in: Capsule())
+                .overlay(Capsule().strokeBorder(StageMetrics.laterBorder, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .disabled(store.isSaving)
@@ -565,9 +538,8 @@ private extension View {
 
 // MARK: - Card Components
 // ℹ️ 모든 카드 컴포넌트들이 별도 파일로 분리됨:
-// - FlippableStyleCard.swift (3D 회전 카드)
-// - StyleCard.swift (카드 앞면)
-// - StyleCardBack.swift (카드 뒷면)
+// - VelvetCardStage.swift (카드 회전 무대 · 홀로그램 바탕)
+// - VelvetCard.swift (3D 카드 · 앞면 · 뒷면 · 조명)
 // - SmallStyleCard.swift (미리보기 작은 카드)
 // - NoneStyleCard.swift ("없음" 카드)
 // - EmptySelectionCard.swift (초기 선택 카드)
