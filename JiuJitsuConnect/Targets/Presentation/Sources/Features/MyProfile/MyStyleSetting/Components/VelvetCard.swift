@@ -337,6 +337,8 @@ struct VelvetCard3D<Front: View, Back: View>: View {
     let space: VelvetSpace
     /// 옆 카드를 흐리게 덮는 정도
     var veil: Double = 0
+    /// 면 조명 · 테두리 빛. 작은 카드(MY 칸)는 꺼서 납작하게 보이게 한다 — 두께만 남는다.
+    var isLit: Bool = true
     @ViewBuilder let front: Front
     @ViewBuilder let back: Back
 
@@ -373,12 +375,14 @@ struct VelvetCard3D<Front: View, Back: View>: View {
             }
             .projectionEffect(space.projection(size: size, offset: [0, 0, Double(faceDepth)], flipped: !frontShowing))
 
-            bloomRing(light)
-                .projectionEffect(space.projection(
-                    size: bloomSize,
-                    offset: [0, 0, Double(faceDepth + 0.2)],
-                    flipped: !frontShowing
-                ))
+            if isLit {
+                bloomRing(light)
+                    .projectionEffect(space.projection(
+                        size: bloomSize,
+                        offset: [0, 0, Double(faceDepth + 0.2)],
+                        flipped: !frontShowing
+                    ))
+            }
         }
         .frame(width: size.width, height: size.height)
     }
@@ -387,7 +391,9 @@ struct VelvetCard3D<Front: View, Back: View>: View {
         content
             .frame(width: size.width, height: size.height)
             .overlay {
-                VelvetFaceLighting(light: light, isBack: isBack, size: size, cornerRadius: cornerRadius, unit: unit)
+                if isLit {
+                    VelvetFaceLighting(light: light, isBack: isBack, size: size, cornerRadius: cornerRadius, unit: unit)
+                }
             }
             .overlay {
                 Color(hex: "#E9E4F5").opacity(veil)

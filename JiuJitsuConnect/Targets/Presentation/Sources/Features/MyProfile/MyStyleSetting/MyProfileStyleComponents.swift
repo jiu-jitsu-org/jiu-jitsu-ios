@@ -261,9 +261,12 @@ private enum FavoriteStyleCardMetrics {
     static let cornerRadius: CGFloat = 18
     /// 그림 · 안쪽 테두리를 카드 끝에서 띄우는 거리
     static let inset: CGFloat = 4
+    /// 그림 아래 분류 · 이름 칸 높이(고정)
+    static let labelHeight: CGFloat = 36
 }
 
-/// 설정 화면 큰 카드처럼 띠 색 두께와 조명을 입힌 채 세로축으로 돈다(#531).
+/// 설정 화면 큰 카드처럼 띠 색 두께를 가진 채 세로축으로 돈다(#531).
+/// 작은 카드라 조명 · 테두리 빛은 끄고 납작하게 둔다 — 뒤집힐 때 두께만 보인다.
 ///
 /// 각도를 애니메이션 값으로 받아, 도는 도중 정확히 옆면을 지날 때 보이는 면을 바꾼다.
 private struct VelvetFlipCard<Front: View, Back: View>: View, Animatable {
@@ -287,7 +290,8 @@ private struct VelvetFlipCard<Front: View, Back: View>: View, Animatable {
             cornerRadius: FavoriteStyleCardMetrics.cornerRadius,
             thickness: max(1.5, StyleCardMetrics.thickness * unit),
             edge: (beltRank ?? .white).velvet.edge,
-            space: VelvetSpace(rotation: angle, perspective: max(1, 1100 * unit))
+            space: VelvetSpace(rotation: angle, perspective: max(1, 1100 * unit)),
+            isLit: false
         ) {
             front
         } back: {
@@ -351,32 +355,63 @@ private struct FavoriteStyleCardFront: View {
             // 벨벳 그림은 바탕까지 한 장이라 칸을 꽉 채우고 위아래만 잘라 낸다
             Color.clear
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay {
-                    style.velvetArt(belt: belt).swiftUIImage
-                        .resizable()
-                        .scaledToFill()
-                }
+                .overlay { art(style, belt: belt) }
                 .clipShape(RoundedRectangle(cornerRadius: FavoriteStyleCardMetrics.cornerRadius - FavoriteStyleCardMetrics.inset))
                 .accessibilityHidden(true)
                 .padding(.bottom, 6)
 
-            Text(category)
-                .font(.pretendard.custom(weight: .medium, size: 11))
-                .foregroundStyle(Color(hex: "#8D8D8D"))
+            // 글자 칸 높이를 고정해 세 장의 그림 높이를 똑같이 맞춘다 — 이름 길이에 따라 그림이 늘거나 줄지 않는다
+            VStack(spacing: 0) {
+                Text(category)
+                    .font(.pretendard.custom(weight: .medium, size: 11))
+                    .foregroundStyle(Color(hex: "#8D8D8D"))
 
-            Text(style.fullTitle)
-                .font(.cookieRun.custom(weight: .black, size: 15))
-                .foregroundStyle(Color(hex: "#111111"))
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
-                .fixedSize(horizontal: false, vertical: true)
+                // 긴 이름(이스케이프 디펜스)만 글자를 줄이고, 양옆 여백을 남겨 카드 폭을 꽉 채우지 않게 한다
+                Text(style.fullTitle.replacingOccurrences(of: "\n", with: " "))
+                    .font(.cookieRun.custom(weight: .black, size: 15))
+                    .foregroundStyle(Color(hex: "#111111"))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(.horizontal, 10)
+            }
+            .frame(height: FavoriteStyleCardMetrics.labelHeight)
         }
         .padding(.horizontal, FavoriteStyleCardMetrics.inset)
         .padding(.top, FavoriteStyleCardMetrics.inset)
         .padding(.bottom, 9)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.white)
+    }
+
+    /// 캐릭터가 크게 담긴 그림(조르기)은 줄여서 다른 두 장과 크기를 맞춘다.
+    /// 줄이면 비는 양옆은 그 띠 그림의 바탕색으로 채우고, 줄인 그림의 양 끝을 부드럽게 녹인다.
+    @ViewBuilder
+    private func art(_ style: any StyleSelectable, belt: BeltRank) -> some View {
+        let image = style.velvetArt(belt: belt).swiftUIImage
+        let zoom = VelvetPose(style: style)?.compactZoom ?? 1
+        if zoom < 1 {
+            // 줄이면 비는 양옆은 그 띠 그림의 바탕색으로 채우고, 줄인 그림의 양 끝을 바탕에 녹인다
+            belt.velvetArtBackground
+                .overlay {
+                    image.resizable().scaledToFill()
+                        .scaleEffect(zoom)
+                        .mask {
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0.08),
+                                    .init(color: .black, location: 0.3),
+                                    .init(color: .black, location: 0.7),
+                                    .init(color: .clear, location: 0.92)
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        }
+                }
+                .clipped()
+        } else {
+            image.resizable().scaledToFill()
+        }
     }
 
     private var empty: some View {
@@ -557,4 +592,18 @@ private struct DecorativeCardConfig {
     )
     .padding()
     .background(Color.component.background.default)
+}
+
+private extension VelvetPose {
+    /// MY 칸 작은 카드에서 그림을 줄이는 비율 — 캐릭터가 원본에서 크게 담긴 장면만 줄인다
+    var compactZoom: CGFloat {
+        self == .choke ? 0.84 : 1
+    }
+}
+
+private extension BeltRank {
+    /// 벨벳 그림의 바탕색(넘김 문서) — 줄인 그림의 빈 양옆을 채운다
+    var velvetArtBackground: Color {
+        pick(Color(hex: "#30364A"), Color(hex: "#1E3A8A"), Color(hex: "#4B2399"), Color(hex: "#4A2A17"), Color(hex: "#5A0C16"))
+    }
 }
