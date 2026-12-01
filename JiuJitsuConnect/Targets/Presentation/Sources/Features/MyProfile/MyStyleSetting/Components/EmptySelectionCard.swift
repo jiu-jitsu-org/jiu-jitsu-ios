@@ -46,7 +46,7 @@ struct EmptySelectionCard: View {
             }
             .offset(y: -13.5)
         }
-        .frame(width: 262, height: 394)
+        .frame(width: StyleCardMetrics.size.width, height: StyleCardMetrics.size.height)
         .cornerRadius(StyleCardMetrics.cornerRadius)
         // '선택하기'라고 쓴 카드라 누르면 고르는 곳(아래 줄)을 알려 준다(QA A6-5)
         .contentShape(RoundedRectangle(cornerRadius: StyleCardMetrics.cornerRadius))
