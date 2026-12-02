@@ -45,7 +45,6 @@ public protocol StyleSelectable: Identifiable, Equatable, Sendable {
     var cardDescription: String { get }        // 카드에 들어갈 약 3줄의 설명
     var backgroundImage: ImageAsset { get }    // 카드 백그라운드 이미지 (SwiftGen)
     var iconImage: ImageAsset { get }          // 카드에 들어갈 아이콘 (SwiftGen)
-    var smallCardColorHex: String { get }      // 작은 카드 배경색 (16진수)
 }
 
 // MARK: - Domain Extension: PositionType + UI
@@ -111,15 +110,6 @@ extension PositionType: StyleSelectable {
         }
     }
     
-    /// 작은 카드 배경색
-    public var smallCardColorHex: String {
-        switch self {
-        case .top:
-            return "#341F1A"
-        case .guard:
-            return "#355530"
-        }
-    }
 }
 
 // MARK: - Domain Extension: SubmissionType + UI
@@ -197,17 +187,6 @@ extension SubmissionType: StyleSelectable {
         }
     }
     
-    /// 작은 카드 배경색
-    public var smallCardColorHex: String {
-        switch self {
-        case .armLocks:
-            return "#0A6B59"
-        case .chokes:
-            return "#8A64F9"
-        case .legLocks:
-            return "#156A7E"
-        }
-    }
 }
 
 // MARK: - Domain Extension: TechniqueType + UI
@@ -297,20 +276,6 @@ extension TechniqueType: StyleSelectable {
         }
     }
     
-    /// 작은 카드 배경색
-    /// 흰 글자(16pt 굵게)가 큰 글자 기준 3:1을 넘도록 스윕 · 이스케이프만 한 단계 진하게 했다(QA A6-10, 예전 #F769C4 · #F07613)
-    public var smallCardColorHex: String {
-        switch self {
-        case .takedowns:
-            return "#009DAE"
-        case .sweeps:
-            return "#F653BB"
-        case .escapes:
-            return "#EA710F"
-        case .guardPasses:
-            return "#4F535B"
-        }
-    }
 }
 
 // MARK: - Feature
