@@ -94,7 +94,10 @@ struct VelvetCardStage: View {
         .simultaneousGesture(dragGesture)
         .onChange(of: isTouching) { _, touching in
             // 손을 빼앗긴 경우 — 손으로 돌리던 카드가 어중간한 각도로 멈춰 서지 않게 놓은 것으로 친다
-            if !touching { model.pointerCancelled(now: Date.now.timeIntervalSinceReferenceDate) }
+            // 보통 손을 떼면 onEnded가 먼저 손을 정리한다. 순서가 뒤바뀌어도 튕긴 힘을 잃지 않게 한 차례 뒤에 본다.
+            if !touching {
+                Task { @MainActor in model.pointerCancelled(now: Date.now.timeIntervalSinceReferenceDate) }
+            }
         }
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
@@ -408,13 +411,13 @@ final class VelvetStageModel {
         let glowTarget = now < flashUntil ? Metrics.glowFlash : Metrics.glowRest
         glow += (glowTarget - glow) * min(1, delta * (glowTarget > glow ? 25 : 6))
 
-        updateResting(now: now, introProgress: introProgress, glowTarget: glowTarget)
+        updateResting(now: now, introProgress: introProgress, glowTarget: glowTarget, reduceMotion: reduceMotion)
         return Frame(slots: frames, glow: glow)
     }
 
     /// 다가가기만 하는 값들(스프링 · 옆 카드 면 · 떠오름 · 빛)이 거의 닿았으면 딱 맞추고 쉰다.
     /// 그대로 두면 눈에 안 보일 만큼 조금씩 계속 바뀌어 멈춘 화면도 매 프레임 다시 그린다.
-    private func updateResting(now: TimeInterval, introProgress: Double, glowTarget: Double) {
+    private func updateResting(now: TimeInterval, introProgress: Double, glowTarget: Double, reduceMotion: Bool) {
         let settled = introProgress >= 1
             && pointer == nil
             && now >= flashUntil
@@ -425,7 +428,8 @@ final class VelvetStageModel {
                 let face = (slot.rotation / 360).rounded() * 360
                 return slot.spinTo == nil
                     && slot.lift < 0.002
-                    && !(index == target && slot.spins)
+                    // 동작 줄이기면 가운데 카드도 돌지 않는다
+                    && !(index == target && slot.spins && !reduceMotion)
                     && (index == target || abs(face - slot.rotation) < 0.05)
             }
         guard settled else { return }
@@ -449,8 +453,10 @@ final class VelvetStageModel {
     private func wake() {
         restTask?.cancel()
         restTask = nil
-        if isResting { isResting = false }
-        // 쉬는 동안 흐른 시간을 한 번에 몰아 움직이지 않게 처음부터 잰다
+        guard isResting else { return }
+        isResting = false
+        // 쉬는 동안 흐른 시간을 한 번에 몰아 움직이지 않게 처음부터 잰다.
+        // 움직이는 중엔 그대로 둔다 — 손이 움직일 때마다 지우면 옆 카드 · 스프링이 멈칫한다.
         lastTime = nil
     }
 
