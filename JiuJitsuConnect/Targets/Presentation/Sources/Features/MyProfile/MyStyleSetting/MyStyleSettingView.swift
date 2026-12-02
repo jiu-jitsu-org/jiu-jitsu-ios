@@ -207,7 +207,7 @@ public struct MyStyleSettingView: View {
                 .transition(cardSwapTransition)
             } else {
                 // 아무것도 안 골랐을 때 — '선택하기'를 누르면 고르지 않고 아래 줄만 강조한다(QA A6-5)
-                EmptySelectionCard(onTap: highlightLine)
+                EmptySelectionCard(category: store.settingType.title, beltRank: store.beltRank, onTap: highlightLine)
                 .transition(cardSwapTransition)
             }
         }

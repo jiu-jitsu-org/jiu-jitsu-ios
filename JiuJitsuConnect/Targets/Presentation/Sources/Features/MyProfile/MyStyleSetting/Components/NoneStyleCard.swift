@@ -58,9 +58,9 @@ struct NoneStyleCard: View {
     
     var body: some View {
         ZStack(alignment: .top) {
-            // 배경 색상 - 고정된 회색
+            // 큰 카드 뒷면과 같은 먹색 — 아직 뒤집지 않은 카드
             RoundedRectangle(cornerRadius: cornerRadius)
-                .fill(Color(hex: "#4F535B"))
+                .fill(StyleChipColors.back)
             
             // "없음" 타이틀을 상단에 배치 - 중앙 정렬
             Text("없음")
@@ -73,6 +73,15 @@ struct NoneStyleCard: View {
         .frame(width: cardWidth, height: cardHeight)
         .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isSelected)
     }
+}
+
+// MARK: - 색
+
+/// 아래 고르는 줄 칩 색 — 큰 카드의 앞면(흰 면 · 짙은 글자) · 뒷면(먹색)과 같은 색을 쓴다
+enum StyleChipColors {
+    static let front = Color.white
+    static let frontText = Color(hex: "#111111")
+    static let back = Color(hex: "#232323")
 }
 
 // MARK: - Preview

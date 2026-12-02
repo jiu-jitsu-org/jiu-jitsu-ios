@@ -15,7 +15,9 @@ import Domain
 ///
 /// - 처음 들어올 때(`.intro`): 가운데 카드가 멀리서 세 바퀴 돌며 다가오고 양옆 카드가 미끄러져 들어온다.
 /// - 빈 카드에서 처음 골랐을 때(`.select`): 가운데 카드가 한 바퀴 돌며 떠오르고 양옆 카드가 들어온다.
-/// - 평소: 8초에 한 바퀴. 가운데 카드를 누르면 멈추고 가까운 면으로 돌아오며, 다시 누르면 다시 돈다. 좌우로 끌면 손으로 돌린다.
+/// - 평소: 18초에 한 바퀴. 가운데 카드를 누르면 멈추고 가까운 면으로 돌아오며, 다시 누르면 다시 돈다.
+/// - 좌우로 끌면 손으로 돌린다. 튕기듯 놓으면 그 힘으로 더 돌다가 느려져 같은 방향으로 천천히 돈다.
+/// - 아무것도 움직이지 않으면(멈춰 세운 카드) 다시 그리기를 쉰다.
 /// - 고른 카드는 화면(스토어)이 정한다. 옆 카드를 누르거나 밀면 `onSelect`로 알리고, 바뀐 `selectedIndex`를 받아 움직인다.
 struct VelvetCardStage: View {
     enum Entrance {
@@ -32,6 +34,8 @@ struct VelvetCardStage: View {
     @State private var model: VelvetStageModel
     @State private var isVisible = false
     @State private var stageWidth: CGFloat = 0
+    /// 손이 닿아 있는지. 스크롤에 손을 빼앗겨 `onEnded`가 오지 않아도 false로 돌아와, 그때 손을 뗀 것으로 친다.
+    @GestureState private var isTouching = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -66,14 +70,19 @@ struct VelvetCardStage: View {
 
     var body: some View {
         // 동작 줄이기면 도는 것이 없어 자주 그릴 까닭이 없다 — 고른 카드로 옮겨 서는 것만 보이면 된다
-        TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : nil, paused: !isVisible)) { context in
+        // 120Hz 화면에서도 60번이면 충분하다 — 천천히 도는 카드라 차이가 안 보이고 그리는 일은 절반이 된다.
+        // 멈춰 세운 카드처럼 움직일 것이 없으면 쉰다(model.isResting).
+        TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : 1.0 / 60, paused: !isVisible || model.isResting)) { context in
             let frame = model.step(now: context.date.timeIntervalSinceReferenceDate, reduceMotion: reduceMotion)
             ZStack {
                 glow(opacity: frame.glow)
 
                 ForEach(styles.indices, id: \.self) { index in
-                    slot(index, frame: frame.slots[index])
-                        .zIndex(frame.slots[index].zIndex)
+                    // 화면 밖으로 빠진 카드(두 칸 넘게 떨어진 카드)는 그리지 않는다
+                    if frame.slots[index].opacity > 0 {
+                        slot(index, frame: frame.slots[index])
+                            .zIndex(frame.slots[index].zIndex)
+                    }
                 }
             }
         }
@@ -83,6 +92,13 @@ struct VelvetCardStage: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { stageWidth = $0 }
         // 아래위로 미는 건 스크롤에 넘긴다(시안 touch-action: pan-y)
         .simultaneousGesture(dragGesture)
+        .onChange(of: isTouching) { _, touching in
+            // 손을 빼앗긴 경우 — 손으로 돌리던 카드가 어중간한 각도로 멈춰 서지 않게 놓은 것으로 친다
+            // 보통 손을 떼면 onEnded가 먼저 손을 정리한다. 순서가 뒤바뀌어도 튕긴 힘을 잃지 않게 한 차례 뒤에 본다.
+            if !touching {
+                Task { @MainActor in model.pointerCancelled(now: Date.now.timeIntervalSinceReferenceDate) }
+            }
+        }
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
         .onChange(of: selectedIndex) { _, newValue in
@@ -133,7 +149,9 @@ struct VelvetCardStage: View {
                 thickness: StyleCardMetrics.thickness,
                 edge: belt.velvet.edge,
                 space: space,
-                veil: frame.veil
+                veil: frame.veil,
+                // 조명(빛 결 · 테두리 번짐)은 가운데 카드만 — 옆 카드는 흐리게 덮여 차이가 안 보이고 매 프레임 그리는 일만 는다
+                isLit: frame.isLit
             ) {
                 VelvetCardFront(style: style, belt: belt)
             } back: {
@@ -157,6 +175,7 @@ struct VelvetCardStage: View {
 
     private var dragGesture: some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($isTouching) { _, state, _ in state = true }
             .onChanged { value in
                 model.pointerChanged(
                     start: value.startLocation,
@@ -170,6 +189,7 @@ struct VelvetCardStage: View {
             .onEnded { value in
                 let request = model.pointerEnded(
                     translation: value.translation,
+                    velocityX: value.velocity.width,
                     now: Date.now.timeIntervalSinceReferenceDate,
                     reduceMotion: reduceMotion
                 )
@@ -194,8 +214,10 @@ struct VelvetCardStage: View {
 
 // MARK: - Model
 
-/// 무대의 움직임 상태. 화면을 다시 그리지 않게 관찰하지 않는 객체에 두고, 매 프레임 `step`으로 한 칸씩 민다.
+/// 무대의 움직임 상태. 매 프레임 `step`으로 한 칸씩 민다.
+/// 화면을 다시 그리지 않게 움직임 값은 관찰하지 않고, 쉬는지(`isResting`)만 화면이 본다.
 @MainActor
+@Observable
 final class VelvetStageModel {
     struct SlotFrame {
         var rotation: Double = 0
@@ -204,6 +226,7 @@ final class VelvetStageModel {
         var zIndex: Double = 0
         var veil: Double = 0
         var floorScale: CGFloat = 1
+        var isLit = true
     }
 
     struct Frame {
@@ -220,8 +243,10 @@ final class VelvetStageModel {
 
     private struct Slot {
         var rotation: Double = 0
-        /// 도는 빠르기(도/초)
+        /// 도는 빠르기(도/초). 손으로 튕기면 크게 시작해 `spinSpeed`까지 줄어든다.
         var speed: Double = 0
+        /// 저절로 도는 방향(1 · -1) — 마지막으로 튕긴 쪽을 따른다
+        var direction: Double = 1
         var spins = false
         var lift: Double = 0
         var spinTo: SpinTo?
@@ -241,10 +266,18 @@ final class VelvetStageModel {
     }
 
     private enum Metrics {
-        /// 8초에 한 바퀴
-        static let spinSpeed: Double = 45
-        static let introDuration: TimeInterval = 1.7
-        static let introTurns: Double = 1080
+        /// 18초에 한 바퀴 — 그림을 읽을 수 있을 만큼 느리게
+        static let spinSpeed: Double = 20
+        /// 멈춘 카드가 저절로 도는 빠르기까지 붙는 비율(1초에)
+        static let spinUpRate: Double = 0.8
+        /// 튕긴 카드가 느려지는 비율(1초에) — 3이면 1초 뒤 힘의 약 5%가 남는다
+        static let flingFriction: Double = 3
+        /// 튕겨서 낼 수 있는 가장 빠른 빠르기(도/초)
+        static let maxFlingSpeed: Double = 1440
+        /// 이보다 느리게 놓으면 튕긴 게 아니라 놓은 것으로 본다(방향을 바꾸지 않는다)
+        static let flingThreshold: Double = 60
+        static let introDuration: TimeInterval = 1.6
+        static let introTurns: Double = 720
         static let selectSpinDuration: TimeInterval = 0.95
         static let settleDuration: TimeInterval = 0.5
         static let slotSpacing: CGFloat = 292
@@ -252,7 +285,8 @@ final class VelvetStageModel {
         static let sideTilt: Double = 32
         static let springStiffness: Double = 110
         static let springDamping: Double = 0.72
-        static let dragSensitivity: Double = 0.6
+        /// 손가락 1pt에 도는 각도 — 카드 폭(250)을 끌면 반 바퀴 조금 넘게
+        static let dragSensitivity: Double = 0.75
         static let tapSlop: CGFloat = 6
         static let swipeDistance: CGFloat = 30
         static let glowRest: Double = 0.45
@@ -260,17 +294,22 @@ final class VelvetStageModel {
         static let flashDuration: TimeInterval = 0.12
     }
 
-    private var slots: [Slot]
-    private var current: Double
-    private var velocity: Double = 0
-    private var target: Int
+    /// 움직일 것이 없어 다시 그리기를 쉬는 중. 화면은 이 값만 본다.
+    private(set) var isResting = false
+
+    @ObservationIgnored private var slots: [Slot]
+    @ObservationIgnored private var current: Double
+    @ObservationIgnored private var velocity: Double = 0
+    @ObservationIgnored private var target: Int
     private let entrance: VelvetCardStage.Entrance
-    private var introStart: TimeInterval?
-    private var lastTime: TimeInterval?
-    private var isDragging = false
-    private var pointer: Pointer?
-    private var flashUntil: TimeInterval = 0
-    private var glow = Metrics.glowRest
+    @ObservationIgnored private var introStart: TimeInterval?
+    @ObservationIgnored private var lastTime: TimeInterval?
+    @ObservationIgnored private var isDragging = false
+    @ObservationIgnored private var pointer: Pointer?
+    @ObservationIgnored private var flashUntil: TimeInterval = 0
+    @ObservationIgnored private var glow = Metrics.glowRest
+    /// 쉬기로 바꾸려고 걸어 둔 일 — 그리는 도중엔 관찰 값을 바꾸지 않고 다음 차례에 바꾼다
+    @ObservationIgnored private var restTask: Task<Void, Never>?
 
     init(count: Int, selected: Int, entrance: VelvetCardStage.Entrance) {
         slots = Array(repeating: Slot(), count: count)
@@ -316,7 +355,10 @@ final class VelvetStageModel {
                     slot.spinTo = nil
                 }
             } else if isCenter && slot.spins && !isDragging && !reduceMotion {
-                slot.speed += (Metrics.spinSpeed - slot.speed) * min(1, delta * 1.6)
+                let cruise = Metrics.spinSpeed * slot.direction
+                // 튕긴 힘이 남았으면 마찰로 줄이고, 멈춰 있었으면 천천히 붙는다
+                let rate = abs(slot.speed) > Metrics.spinSpeed ? Metrics.flingFriction : Metrics.spinUpRate
+                slot.speed += (cruise - slot.speed) * min(1, delta * rate)
                 slot.rotation += slot.speed * delta
             } else if !isCenter {
                 // 옆 카드는 가장 가까운 앞면으로 돌아와 선다
@@ -356,6 +398,7 @@ final class VelvetStageModel {
             frame.opacity = opacity * (absDistance > 1.9 ? max(0, 1 - (absDistance - 1.9) * 3) : 1)
             frame.zIndex = 10 - (absDistance * 2).rounded()
             frame.veil = min(1, absDistance) * 0.38
+            frame.isLit = absDistance < 0.5
             let light = VelvetLighting(angle: rotation)
             frame.floorScale = 0.35 + 0.65 * abs(light.cosine)
             frames.append(frame)
@@ -368,7 +411,53 @@ final class VelvetStageModel {
         let glowTarget = now < flashUntil ? Metrics.glowFlash : Metrics.glowRest
         glow += (glowTarget - glow) * min(1, delta * (glowTarget > glow ? 25 : 6))
 
+        updateResting(now: now, introProgress: introProgress, glowTarget: glowTarget, reduceMotion: reduceMotion)
         return Frame(slots: frames, glow: glow)
+    }
+
+    /// 다가가기만 하는 값들(스프링 · 옆 카드 면 · 떠오름 · 빛)이 거의 닿았으면 딱 맞추고 쉰다.
+    /// 그대로 두면 눈에 안 보일 만큼 조금씩 계속 바뀌어 멈춘 화면도 매 프레임 다시 그린다.
+    private func updateResting(now: TimeInterval, introProgress: Double, glowTarget: Double, reduceMotion: Bool) {
+        let settled = introProgress >= 1
+            && pointer == nil
+            && now >= flashUntil
+            && abs(current - Double(target)) < 0.001 && abs(velocity) < 0.01
+            && abs(glow - glowTarget) < 0.002
+            && slots.indices.allSatisfy { index in
+                let slot = slots[index]
+                let face = (slot.rotation / 360).rounded() * 360
+                return slot.spinTo == nil
+                    && slot.lift < 0.002
+                    // 동작 줄이기면 가운데 카드도 돌지 않는다
+                    && !(index == target && slot.spins && !reduceMotion)
+                    && (index == target || abs(face - slot.rotation) < 0.05)
+            }
+        guard settled else { return }
+        current = Double(target)
+        velocity = 0
+        glow = glowTarget
+        for index in slots.indices {
+            slots[index].lift = 0
+            if index != target { slots[index].rotation = (slots[index].rotation / 360).rounded() * 360 }
+        }
+        guard !isResting, restTask == nil else { return }
+        // 그리는 도중에 관찰 값을 바꾸면 안 되니 다음 차례에 쉰다
+        restTask = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            restTask = nil
+            isResting = true
+        }
+    }
+
+    /// 손 · 고르기 · 뒤집기처럼 움직일 일이 생기면 다시 그리기 시작한다
+    private func wake() {
+        restTask?.cancel()
+        restTask = nil
+        guard isResting else { return }
+        isResting = false
+        // 쉬는 동안 흐른 시간을 한 번에 몰아 움직이지 않게 처음부터 잰다.
+        // 움직이는 중엔 그대로 둔다 — 손이 움직일 때마다 지우면 옆 카드 · 스프링이 멈칫한다.
+        lastTime = nil
     }
 
     private func begin(now: TimeInterval, reduceMotion: Bool) {
@@ -382,6 +471,7 @@ final class VelvetStageModel {
     /// 그 카드를 가운데로 — 한 바퀴 돌며 떠오르고 뒤쪽 빛이 번쩍인다
     func go(to index: Int, now: TimeInterval, reduceMotion: Bool) {
         guard slots.indices.contains(index), index != target else { return }
+        wake()
         slots[target].spins = false
         slots[target].spinTo = nil
         target = index
@@ -404,6 +494,7 @@ final class VelvetStageModel {
     /// 가운데 카드를 멈추고 반대 면으로 돌린다(VoiceOver '카드 뒤집기')
     func flip(now: TimeInterval, reduceMotion: Bool) {
         guard slots.indices.contains(target) else { return }
+        wake()
         var slot = slots[target]
         slot.spins = false
         slot.speed = 0
@@ -422,6 +513,7 @@ final class VelvetStageModel {
         cardHalfWidth: CGFloat,
         now: TimeInterval
     ) {
+        wake()
         // 새 손이면(앞 손이 스크롤에 빼앗겨 끝나지 않았어도) 처음부터 잰다
         if pointer?.start != start {
             isDragging = false
@@ -466,8 +558,18 @@ final class VelvetStageModel {
         self.pointer = pointer
     }
 
+    /// 손을 스크롤에 빼앗겨 `onEnded` 없이 끝났을 때 — 돌리던 카드는 힘 없이 놓은 것으로 친다
+    func pointerCancelled(now: TimeInterval) {
+        guard let pointer else { return }
+        self.pointer = nil
+        isDragging = false
+        guard pointer.isRotating, slots.indices.contains(pointer.index) else { return }
+        slots[pointer.index].spins = true
+        slots[pointer.index].speed = 0
+    }
+
     /// 손을 뗐을 때. 다른 카드를 골라야 하면 그 번호를 돌려준다(실제로 옮기는 건 `go`).
-    func pointerEnded(translation: CGSize, now: TimeInterval, reduceMotion: Bool) -> Int? {
+    func pointerEnded(translation: CGSize, velocityX: CGFloat, now: TimeInterval, reduceMotion: Bool) -> Int? {
         guard let pointer else { return nil }
         self.pointer = nil
         isDragging = false
@@ -477,7 +579,13 @@ final class VelvetStageModel {
         if pointer.isCenter {
             guard slots.indices.contains(pointer.index) else { return nil }
             var slot = slots[pointer.index]
-            if pointer.isRotating || (isTap && pointer.wasSpinning) {
+            if pointer.isRotating && !reduceMotion {
+                // 놓은 손의 빠르기를 그대로 이어받아 더 돌다가, 마찰로 줄어 저절로 도는 빠르기가 된다
+                let fling = Double(velocityX) * Metrics.dragSensitivity
+                slot.speed = min(max(fling, -Metrics.maxFlingSpeed), Metrics.maxFlingSpeed)
+                if abs(fling) > Metrics.flingThreshold { slot.direction = fling < 0 ? -1 : 1 }
+                slot.spins = true
+            } else if pointer.isRotating || (isTap && pointer.wasSpinning) {
                 // 멈추고 가까운 면(앞 · 뒤)으로 돌아온다
                 slot.spins = false
                 slot.speed = 0
@@ -485,6 +593,7 @@ final class VelvetStageModel {
                 slot.spinTo = SpinTo(from: slot.rotation, to: face, start: now, duration: reduceMotion ? 0.001 : Metrics.settleDuration)
             } else if isTap {
                 slot.spins = true
+                slot.speed = 0
             }
             slots[pointer.index] = slot
             return nil
