@@ -62,6 +62,8 @@ public struct AppTabView: View {
     }
 
     private static let tabBarAnimation: Animation = .easeInOut(duration: 0.5)
+    /// 맨 위로 칸 글자가 사라지는 시간 — 탭을 바꾸는 순간 바로 빠져야 해서 탭 바 움직임보다 짧다.
+    private static let topItemFade: Animation = .easeOut(duration: 0.15)
 
     public var body: some View {
         ZStack {
@@ -540,7 +542,14 @@ public struct AppTabView: View {
             dockTabItem(.competition, title: "대회", asset: Assets.Bottom.Icon.competition)
             dockTabItem(.myPage, title: "MY", asset: Assets.Bottom.Icon.my)
             if showsTopItem {
+                // 칸 수는 1초 잡아 두더라도, 올라갈 목록이 없는 탭(MY · 이미 맨 위)에선 글자를 바로 지우고 누를 수 없게 한다.
+                // 잡아 둔 동안엔 빈 칸으로 남았다가 시간이 끝나면 3칸으로 줄어든다.
+                let isUsable = isAwayFromTopOnListTab
                 dockTopItem
+                    .opacity(isUsable ? 1 : 0)
+                    .allowsHitTesting(isUsable)
+                    .accessibilityHidden(!isUsable)
+                    .animation(Self.topItemFade, value: isUsable)
                     .transition(.opacity)
             }
         }
