@@ -544,10 +544,11 @@ public struct AppTabView: View {
             if showsTopItem {
                 // 칸 수는 1초 잡아 두더라도, 올라갈 목록이 없는 탭(MY · 이미 맨 위)에선 글자를 바로 지우고 누를 수 없게 한다.
                 // 잡아 둔 동안엔 빈 칸으로 남았다가 시간이 끝나면 3칸으로 줄어든다.
+                // 빈 칸도 누름은 받아 둔다(disabled) — 받지 않으면 탭 바 뒤 웹 글이 눌린다.
                 let isUsable = isAwayFromTopOnListTab
                 dockTopItem
                     .opacity(isUsable ? 1 : 0)
-                    .allowsHitTesting(isUsable)
+                    .disabled(!isUsable)
                     .accessibilityHidden(!isUsable)
                     .animation(Self.topItemFade, value: isUsable)
                     .transition(.opacity)
