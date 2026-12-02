@@ -387,7 +387,8 @@ private struct FavoriteStyleCardFront: View {
     /// 줄이면 비는 양옆은 그 띠 그림의 바탕색으로 채우고, 줄인 그림의 양 끝을 부드럽게 녹인다.
     @ViewBuilder
     private func art(_ style: any StyleSelectable, belt: BeltRank) -> some View {
-        let image = style.velvetArt(belt: belt).swiftUIImage
+        // 칸 폭이 약 120pt 이하라 작은 판(360px)을 쓴다 — 큰 판을 쓰면 장당 메모리가 4배
+        let image = style.velvetArtSmall(belt: belt).swiftUIImage
         let zoom = VelvetPose(style: style)?.compactZoom ?? 1
         if zoom < 1 {
             // 줄이면 비는 양옆은 그 띠 그림의 바탕색으로 채우고, 줄인 그림의 양 끝을 바탕에 녹인다

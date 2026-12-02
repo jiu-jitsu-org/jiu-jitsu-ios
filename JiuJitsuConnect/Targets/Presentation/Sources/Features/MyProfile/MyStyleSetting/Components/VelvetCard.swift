@@ -132,6 +132,22 @@ enum VelvetPose {
         }
     }
 
+    /// MY 칸처럼 작게(폭 약 120pt 이하) 보이는 자리에 쓰는 360px 그림 — 큰 그림(720px)을 풀면 장당 약 2MB, 이건 약 0.5MB
+    func smallImage(for belt: BeltRank) -> ImageAsset {
+        typealias Art = Assets.MyProfile.VelvetCardSmall
+        switch self {
+        case .top: return belt.pick(Art.whiteTop, Art.blueTop, Art.purpleTop, Art.brownTop, Art.blackTop)
+        case .guardPosition: return belt.pick(Art.whiteGuard, Art.blueGuard, Art.purpleGuard, Art.brownGuard, Art.blackGuard)
+        case .escape: return belt.pick(Art.whiteEscape, Art.blueEscape, Art.purpleEscape, Art.brownEscape, Art.blackEscape)
+        case .armLock: return belt.pick(Art.whiteArmLock, Art.blueArmLock, Art.purpleArmLock, Art.brownArmLock, Art.blackArmLock)
+        case .legLock: return belt.pick(Art.whiteLegLock, Art.blueLegLock, Art.purpleLegLock, Art.brownLegLock, Art.blackLegLock)
+        case .guardPass: return belt.pick(Art.whiteGuardPass, Art.blueGuardPass, Art.purpleGuardPass, Art.brownGuardPass, Art.blackGuardPass)
+        case .choke: return belt.pick(Art.whiteChoke, Art.blueChoke, Art.purpleChoke, Art.brownChoke, Art.blackChoke)
+        case .sweep: return belt.pick(Art.whiteSweep, Art.blueSweep, Art.purpleSweep, Art.brownSweep, Art.blackSweep)
+        case .takedown: return belt.pick(Art.whiteTakedown, Art.blueTakedown, Art.purpleTakedown, Art.brownTakedown, Art.blackTakedown)
+        }
+    }
+
     /// 그림 속 캐릭터 덩어리 범위(그림 폭 · 높이에 견준 왼 · 위 · 오른 · 아래). 뒷면에서 이 가운데를 카드 가운데에 맞춘다.
     var characterBox: (minX: CGFloat, minY: CGFloat, maxX: CGFloat, maxY: CGFloat) {
         switch self {
@@ -151,6 +167,11 @@ extension StyleSelectable {
     /// 그 띠를 맨 캐릭터가 이 기술을 거는 벨벳 그림(바탕 포함). 모르는 스타일이면 아이콘.
     func velvetArt(belt: BeltRank) -> ImageAsset {
         VelvetPose(style: self)?.image(for: belt) ?? iconImage
+    }
+
+    /// 같은 그림의 작은 판(360px) — MY · 남의 프로필 최애 기술 칸
+    func velvetArtSmall(belt: BeltRank) -> ImageAsset {
+        VelvetPose(style: self)?.smallImage(for: belt) ?? iconImage
     }
 }
 
