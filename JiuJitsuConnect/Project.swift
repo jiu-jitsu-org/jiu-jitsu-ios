@@ -266,6 +266,8 @@ let project = Project(
                     "CODE_SIGNING_REQUIRED": "YES",
                     "OTHER_LDFLAGS": "-ObjC",
                     "CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION": "YES",
+                    // 띠별 앱 아이콘. 띠가 정해지면 앱이 바꾼다(AppIconClient). 구성마다 덮지 않아 모든 구성에 담긴다.
+                    "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES": "AppIcon-White AppIcon-Blue AppIcon-Purple AppIcon-Brown AppIcon-Black",
                 ],
                 configurations: [
                     .debug(name: "Debug", settings: [
