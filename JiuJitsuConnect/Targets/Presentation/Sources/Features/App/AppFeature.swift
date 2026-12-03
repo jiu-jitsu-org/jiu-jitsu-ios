@@ -77,6 +77,8 @@ public struct AppFeature: Sendable {
             case appOpenSourceWaitElapsed
             /// 맨 위 화면이 잠깐 동안 그대로 있었다 — 화면 기록을 남길 때(#425).
             case screenViewSettled
+            /// 앱 아이콘을 바꾸지 못함(앱이 앞에 없을 때 등). 다음 액션에서 다시 맞춘다(#541).
+            case appIconApplyFailed
         }
     }
 

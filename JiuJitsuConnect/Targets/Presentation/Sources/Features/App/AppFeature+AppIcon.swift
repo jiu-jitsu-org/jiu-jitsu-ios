@@ -17,10 +17,26 @@ extension AppFeature {
 
         @Dependency(\.appIconClient) var appIconClient
 
+        private enum CancelID: Hashable, Sendable {
+            case apply
+        }
+
         func reduce(into state: inout State, action: Action) -> Effect<Action> {
+            // 못 바꿨으면 '아직 맞추지 않음'으로 되돌려 다음 액션(앱이 다시 앞에 올 때 등)에서 다시 맞춘다.
+            // 이 액션 자체에서 바로 다시 시도하면 앱이 뒤에 있는 동안 계속 돌므로 여기서는 멈춘다.
+            if case .internal(.appIconApplyFailed) = action {
+                state.appIconBelt = nil
+                return .none
+            }
             guard let belt = Self.targetBelt(state), state.appIconBelt != .some(belt) else { return .none }
             state.appIconBelt = .some(belt)
-            return .run { [appIconClient] _ in await appIconClient.setBeltIcon(belt) }
+            // 띠가 잇달아 바뀌면 앞선 변경을 취소해 두 변경이 겹치지 않게 한다.
+            return .run { [appIconClient] send in
+                if await !appIconClient.setBeltIcon(belt) {
+                    await send(.internal(.appIconApplyFailed))
+                }
+            }
+            .cancellable(id: CancelID.apply, cancelInFlight: true)
         }
 
         /// 아이콘이 따를 띠. 바깥 nil은 아직 모름 — 스플래시 중이거나 MY 프로필을 아직 못 받았으면 아이콘을 그대로 둔다.
