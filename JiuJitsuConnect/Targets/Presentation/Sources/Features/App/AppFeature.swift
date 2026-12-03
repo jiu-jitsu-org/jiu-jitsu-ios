@@ -35,6 +35,8 @@ public struct AppFeature: Sendable {
         var isUpdateRequired = false
         /// 분석 기록이 쓰는 생명주기 기억(#423)
         var analytics = AnalyticsState()
+        /// 이번 실행에서 앱 아이콘을 맞춘 띠. 바깥 nil은 아직 맞추지 않음, 안쪽 nil은 기본 아이콘.
+        var appIconBelt: BeltRank??
 
         public init() {}
     }
@@ -258,6 +260,8 @@ public struct AppFeature: Sendable {
         }
         // 분석 기록(#423). 화면 흐름은 바꾸지 않고 지나가는 액션만 본다. 맨 위 화면(#425)을 바뀐 뒤 상태로 계산하도록 맨 끝에 둔다.
         Analytics()
+        // 띠별 앱 아이콘. 바뀐 뒤 상태로 띠를 보도록 맨 끝에 둔다.
+        AppIcon()
     }
 
     /// 켜 둔 앱을 다시 열 때 마지막 확인 뒤 오래 지났으면 버전을 다시 확인한다(#326).
