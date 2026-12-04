@@ -186,8 +186,12 @@ extension AppFeature.Analytics {
 
     private func reducePushEvent(into state: inout State, action: Action) {
         switch action {
-        case let .destination(.presented(.appTab(.internal(.notificationPromptPermissionAnswered(granted))))):
-            logPermissionAnswer(granted: granted, trigger: .contentCreate, state: &state)
+        case let .destination(.presented(.appTab(.internal(.notificationPromptPermissionAnswered(granted, reason))))):
+            let trigger: AnalyticsEvent.PushTrigger = switch reason {
+            case .contentCreated: .contentCreate
+            case .balanceVote: .balanceVote
+            }
+            logPermissionAnswer(granted: granted, trigger: trigger, state: &state)
 
         case let .destination(.presented(.appTab(.internal(.competitionSettingPermissionAnswered(granted))))):
             logPermissionAnswer(granted: granted, trigger: .settingsCompetition, state: &state)

@@ -254,6 +254,8 @@ extension AnalyticsEvent {
     public enum PushTrigger: String, Sendable {
         /// 글 · 댓글을 올린 뒤 안내의 [알림 받기](#333)
         case contentCreate = "content_create"
+        /// 밸런스 게임에 투표한 뒤 안내의 [알림 받기](#543)
+        case balanceVote = "balance_vote"
         /// 웹의 관심 대회 '알림 받기'(#257)
         case competitionAlert = "competition_alert"
         /// 설정 › 알림의 관심 대회 알림 켜기

@@ -199,8 +199,8 @@ public struct CommunityDetailFeature: Sendable {
             case competitionAlertsChecked(DeviceNotificationCheck)
             // 대회 목록 맨 위 색(COMPETITION_HEADER_TINT) → 대회 탭이 머리줄을 그 색으로 칠한다. nil이면 기본색.
             case competitionHeaderTintChanged(hex: String?)
-            // 글 · 댓글 등록 성공(CONTENT_CREATED) → 어느 탭이든 부모가 AppTab까지 올려 알림 권한 안내를 정한다. (#333)
-            case contentCreated
+            // 글 · 댓글 등록 성공 · 밸런스 게임 투표(CONTENT_CREATED) → 어느 탭이든 부모가 AppTab까지 올려 알림 권한 안내를 정한다. (#333 · #543)
+            case contentCreated(ContentCreatedKind)
         }
     }
 
@@ -478,8 +478,8 @@ public struct CommunityDetailFeature: Sendable {
                     // 글 · 밸런스 게임 상세의 알림 종(#466 · jiu-jitsu-frontend#633). 대회 쪽과 같이 이 웹에 답하고 부모가 안내한다.
                     return checkContentAlerts(contentId: contentId, requestId: requestId)
 
-                case .contentCreated:
-                    return .send(.delegate(.contentCreated))
+                case let .contentCreated(kind):
+                    return .send(.delegate(.contentCreated(kind)))
 
                 case let .competitionHeaderTint(hex):
                     // 대회 탭 목록 웹만 알린다. 다른 웹뷰에서 오면 칠할 머리줄이 없어 무시한다.

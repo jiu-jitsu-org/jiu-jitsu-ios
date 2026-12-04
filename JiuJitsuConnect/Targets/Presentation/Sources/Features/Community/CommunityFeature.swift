@@ -216,8 +216,8 @@ public struct CommunityFeature: Sendable {
             case homeFeedRequested(HomeFeedFilter?)
             // 홈에 쌓인 끝난 대회 상세의 '내 기록에 남기기'(#304) → 부모가 프로필을 보고 기록 추가를 그 상세 위에 쌓는다.
             case competitionRecordRequested(OpenCompetitionRecordPayload)
-            // 홈 웹에서 글 · 댓글을 올림(#333) → 부모(AppTab)가 알림 권한 안내를 띄울지 정한다.
-            case contentCreated
+            // 홈 웹에서 글 · 댓글을 올리거나 밸런스 게임에 투표함(#333 · #543) → 부모(AppTab)가 알림 권한 안내를 띄울지 정한다.
+            case contentCreated(ContentCreatedKind)
         }
 
         /// 부모가 세션 상태 변화를 알려주면 그에 맞는 아웃바운드 메시지를 웹에 주입한다.
@@ -519,8 +519,8 @@ public struct CommunityFeature: Sendable {
                     // 글 · 밸런스 게임 상세의 알림 종(#466 · jiu-jitsu-frontend#633). 대회 쪽과 같이 이 웹에 답하고 부모가 안내한다.
                     return checkContentAlerts(contentId: contentId, requestId: requestId)
 
-                case .contentCreated:
-                    return .send(.delegate(.contentCreated))
+                case let .contentCreated(kind):
+                    return .send(.delegate(.contentCreated(kind)))
 
                 case let .analyticsEvent(event):
                     WebAnalytics.receive(event, lastScreen: &state.analyticsScreen, client: analyticsClient)
@@ -818,8 +818,8 @@ public struct CommunityFeature: Sendable {
         case .competitionHeaderTintChanged:
             // 대회 탭 목록만 알리는 신호라 쌓인 상세는 이미 무시했다.
             return .none
-        case .contentCreated:
-            return .send(.delegate(.contentCreated))
+        case let .contentCreated(kind):
+            return .send(.delegate(.contentCreated(kind)))
         }
     }
 

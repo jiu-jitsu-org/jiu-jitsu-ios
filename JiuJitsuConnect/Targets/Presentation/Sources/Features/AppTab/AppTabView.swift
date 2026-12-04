@@ -226,7 +226,7 @@ public struct AppTabView: View {
             onSwipe: { store.send(.view(.toastSwiped)) },
             onButtonTapped: { _ in store.send(.view(.toastSwiped)) }
         )
-        // 첫 글 · 댓글을 올린 뒤 알림 권한을 묻기 전 한 줄 안내(#333). 상세 모달이 떠 있으면 Feature가 띄우지 않는다.
+        // 첫 글 · 댓글을 올린 뒤(#333) · 밸런스 게임에 투표한 뒤(#543) 알림 권한을 묻기 전 한 줄 안내. 상세 모달이 떠 있으면 Feature가 띄우지 않는다.
         .sheet(
             isPresented: Binding(
                 get: { store.isNotificationPromptPresented },
@@ -234,6 +234,7 @@ public struct AppTabView: View {
             )
         ) {
             NotificationPromptView(
+                reason: store.notificationPromptReason,
                 onAllow: { store.send(.view(.notificationPrompt(.allowTapped))) },
                 onLater: { store.send(.view(.notificationPrompt(.laterTapped))) }
             )

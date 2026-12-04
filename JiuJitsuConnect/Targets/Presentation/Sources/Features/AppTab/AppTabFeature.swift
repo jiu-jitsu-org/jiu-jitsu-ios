@@ -21,6 +21,9 @@ public struct AppTabFeature: Sendable {
         case sessionObserver
         // 관심 대회 알림 켜기(#257) · 알림 권한 안내(#333) — 권한 창을 기다리는 동안 로그아웃되면 이전 계정으로 FCM을 등록하지 않게 끊는다.
         case notificationPermission
+        // 알림 권한 안내(#333 · #543)를 띄우기까지 기다리는 동안. 위 권한 창과 따로 둔다 — 투표 신호는 서버 응답 뒤 늦게 와서,
+        // 같은 ID면 [알림 받기]로 띄운 권한 창을 기다리던 Effect를 끊어 허용해도 푸시 등록이 빠진다.
+        case notificationPromptSchedule
         // FCM 토큰 교체 구독(#332). AppTab 생명주기 동안만 유지한다.
         case tokenRefreshObserver
         // 앱 복귀·토큰 교체 때 기기 토큰 서버 등록(#332). 로그아웃하면 이전 계정으로 등록하지 않게 끊는다.
@@ -74,6 +77,11 @@ public struct AppTabFeature: Sendable {
         var didShowWebDeviceNotificationAlert = false
         // 첫 글 · 댓글을 올린 뒤 알림 권한을 묻기 전 한 줄 안내(#333) 표시 여부
         var isNotificationPromptPresented: Bool = false
+        // 그 안내를 띄운 이유(#543) — 문구와 분석 trigger가 따른다. 닫혀 가는 동안 문구가 바뀌지 않게 닫아도 두고, 다음에 띄울 때 덮는다.
+        var notificationPromptReason: NotificationPromptReason = .contentCreated
+        // 그 안내에서 [알림 받기]를 누름. 권한 창에 답하기 전엔 기기 알림이 아직 '안 물음'이라, 그사이 온 신호로 안내를 다시 띄우지 않게 한다.
+        // 누른 뒤엔 허용 · 거절 어느 쪽이든 다시 물을 일이 없다. 다른 계정으로 바뀌면 다시 묻게 로그아웃 때 되돌린다.
+        var didTapNotificationPromptAllow = false
         // 로그인 모달이 어느 탭 웹뷰의 행위(글쓰기·관심 등록 등)에서 트리거됐는지(홈·대회).
         // 값이 있으면 로그인 성공 시 탭 전환 없이 그 탭에 머물러 행위를 복귀시키고,
         // 취소 시 그 웹에 AUTH_LOGIN_CANCELLED를 보내 대기 중 행위를 폐기시킨다.
@@ -153,10 +161,10 @@ public struct AppTabFeature: Sendable {
             case notificationPermissionGranted
             // 알림 권한 안내(#333) · 설정의 관심 대회 알림 켜기로 띄운 시스템 권한 창에 답함(#426).
             // 루트의 분석 기록만 본다 — 동작은 notificationPermissionGranted · showDeviceNotificationAlert가 맡는다.
-            case notificationPromptPermissionAnswered(granted: Bool)
+            case notificationPromptPermissionAnswered(granted: Bool, reason: NotificationPromptReason)
             case competitionSettingPermissionAnswered(granted: Bool)
             // 알림 권한 안내(#333)를 띄울 때가 됨 — 그사이 다른 알럿 · 덮개가 떴으면 건너뛴다.
-            case presentNotificationPrompt
+            case presentNotificationPrompt(NotificationPromptReason)
             // 앱이 켜져 있는 동안 FCM 토큰이 바뀜(#332).
             case fcmTokenRefreshed(String)
             // 앱을 쓰는 중 알림이 도착함(#394).
@@ -397,10 +405,10 @@ public struct AppTabFeature: Sendable {
                 state.pendingWebLoginTab = .competition
                 return .send(.internal(.showLoginModal))
 
-            // 글 · 댓글을 올림(#333). 어느 탭의 웹이든 한곳에서 받아, 아직 알림 권한을 묻지 않았으면 한 줄 안내 뒤 묻는다.
-            case .home(.delegate(.contentCreated)), .competition(.delegate(.webSubview(.contentCreated))),
-                 .myPage(.delegate(.webSubview(.contentCreated))):
-                return promptNotificationPermissionIfNeeded(state)
+            // 글 · 댓글을 올림(#333) · 밸런스 게임에 투표함(#543). 어느 탭의 웹이든 한곳에서 받아, 아직 알림 권한을 묻지 않았으면 한 줄 안내 뒤 묻는다.
+            case let .home(.delegate(.contentCreated(kind))), let .competition(.delegate(.webSubview(.contentCreated(kind)))),
+                 let .myPage(.delegate(.webSubview(.contentCreated(kind)))):
+                return promptNotificationPermissionIfNeeded(state, reason: NotificationPromptReason(kind))
 
             // 관심 대회 '알림 받기' · 상세 종(#257 · #395), 글 · 밸런스 게임 종(#466). 웹은 홈 피드(글 속 대회 카드)·글 상세·알림함·대회 화면 어디서든 보내므로
             // 모든 탭의 웹을 한곳에서 받는다. 기기 알림은 메시지를 받은 웹 화면이 보고 답했다.
@@ -536,8 +544,8 @@ public struct AppTabFeature: Sendable {
                 state.isDeviceNotificationAlertPresented = false
                 return .none
 
-            case .internal(.presentNotificationPrompt):
-                return Self.presentNotificationPrompt(into: &state)
+            case let .internal(.presentNotificationPrompt(reason)):
+                return Self.presentNotificationPrompt(reason, into: &state)
 
             case let .view(.notificationPrompt(action)):
                 return reduceNotificationPrompt(action, into: &state)
