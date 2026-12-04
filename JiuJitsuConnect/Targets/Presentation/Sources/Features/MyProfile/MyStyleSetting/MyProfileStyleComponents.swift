@@ -291,7 +291,7 @@ private struct VelvetFlipCard<Front: View, Back: View>: View, Animatable {
             thickness: max(1.5, StyleCardMetrics.thickness * unit),
             edge: (beltRank ?? .white).velvet.edge,
             space: VelvetSpace(rotation: angle, perspective: max(1, 1100 * unit)),
-            isLit: false
+            lighting: 0
         ) {
             front
         } back: {

@@ -70,19 +70,19 @@ struct VelvetCardStage: View {
 
     var body: some View {
         // 동작 줄이기면 도는 것이 없어 자주 그릴 까닭이 없다 — 고른 카드로 옮겨 서는 것만 보이면 된다
-        // 120Hz 화면에서도 60번이면 충분하다 — 천천히 도는 카드라 차이가 안 보이고 그리는 일은 절반이 된다.
+        // 평소엔 화면 주사율을 그대로 따른다 — 1/60로 묶으면 120Hz 화면에서 스크롤보다 덜 부드럽고,
+        // 화면 틱이 1/60보다 살짝 짧게 오면 그 프레임을 건너뛰어 간격이 고르지 않다(넘길 때 버벅임).
         // 멈춰 세운 카드처럼 움직일 것이 없으면 쉰다(model.isResting).
-        TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : 1.0 / 60, paused: !isVisible || model.isResting)) { context in
+        TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : nil, paused: !isVisible || model.isResting)) { context in
             let frame = model.step(now: context.date.timeIntervalSinceReferenceDate, reduceMotion: reduceMotion)
             ZStack {
                 glow(opacity: frame.glow)
 
+                // 화면 밖으로 빠진 카드(두 칸 넘게 떨어진 카드)도 투명하게 두기만 한다(그리진 않는다).
+                // 보일 때 새로 만들면 넘기는 도중에 카드 전체를 만들고 그림을 풀어 그 프레임이 멈칫한다. 카드는 많아야 넷이다.
                 ForEach(styles.indices, id: \.self) { index in
-                    // 화면 밖으로 빠진 카드(두 칸 넘게 떨어진 카드)는 그리지 않는다
-                    if frame.slots[index].opacity > 0 {
-                        slot(index, frame: frame.slots[index])
-                            .zIndex(frame.slots[index].zIndex)
-                    }
+                    slot(index, frame: frame.slots[index])
+                        .zIndex(frame.slots[index].zIndex)
                 }
             }
         }
@@ -150,8 +150,9 @@ struct VelvetCardStage: View {
                 edge: belt.velvet.edge,
                 space: space,
                 veil: frame.veil,
-                // 조명(빛 결 · 테두리 번짐)은 가운데 카드만 — 옆 카드는 흐리게 덮여 차이가 안 보이고 매 프레임 그리는 일만 는다
-                isLit: frame.isLit
+                // 조명(빛 결 · 테두리 번짐)은 가운데 카드만 — 옆 카드는 흐리게 덮여 차이가 안 보이고 매 프레임 그리는 일만 는다.
+                // 넘기는 동안엔 거리에 따라 서서히 바뀐다(model.step).
+                lighting: frame.lighting
             ) {
                 VelvetCardFront(style: style, belt: belt)
             } back: {
@@ -167,6 +168,8 @@ struct VelvetCardStage: View {
         Ellipse()
             .fill(EllipticalGradient(colors: [belt.velvet.glow.opacity(0.4), belt.velvet.glow.opacity(0)]))
             .frame(width: Metrics.glowSize.width, height: Metrics.glowSize.height)
+            // 빛 자체는 그대로고 밝기만 바뀐다. 한 번 GPU로 그린 판의 투명도만 바꿔, 밝기가 바뀔 때마다 큰 그라데이션을 CPU로 다시 칠하지 않게 한다.
+            .drawingGroup()
             .opacity(opacity)
             .allowsHitTesting(false)
     }
@@ -226,7 +229,7 @@ final class VelvetStageModel {
         var zIndex: Double = 0
         var veil: Double = 0
         var floorScale: CGFloat = 1
-        var isLit = true
+        var lighting: Double = 1
     }
 
     struct Frame {
@@ -292,6 +295,8 @@ final class VelvetStageModel {
         static let glowRest: Double = 0.45
         static let glowFlash: Double = 0.85
         static let flashDuration: TimeInterval = 0.12
+        /// 이보다 덜 가까우면 조명을 그리지 않는다(세기 약 0.1% — 눈에 안 보인다)
+        static let lightingCutoff: Double = 0.02
     }
 
     /// 움직일 것이 없어 다시 그리기를 쉬는 중. 화면은 이 값만 본다.
@@ -398,7 +403,7 @@ final class VelvetStageModel {
             frame.opacity = opacity * (absDistance > 1.9 ? max(0, 1 - (absDistance - 1.9) * 3) : 1)
             frame.zIndex = 10 - (absDistance * 2).rounded()
             frame.veil = min(1, absDistance) * 0.38
-            frame.isLit = absDistance < 0.5
+            frame.lighting = Self.lighting(distance: absDistance)
             let light = VelvetLighting(angle: rotation)
             frame.floorScale = 0.35 + 0.65 * abs(light.cosine)
             frames.append(frame)
@@ -608,6 +613,16 @@ final class VelvetStageModel {
 
     private static func ease(_ progress: Double) -> Double {
         1 - pow(1 - progress, 3)
+    }
+
+    /// 가운데에서 떨어진 거리에 따른 조명 세기. 반 칸에서 한꺼번에 켜고 끄면 넘기는 한가운데서 밝기가 툭 바뀌고
+    /// 그 프레임에 조명 그리기가 몰려 버벅여 보여, 한 칸 사이에서 서서히 바꾼다.
+    /// 가운데 카드가 도는 동안엔 스프링이 끝없이 가까워지기만 해 옆 카드가 딱 한 칸에 서지 않으므로,
+    /// 거의 다 왔으면 0으로 끊어 옆 카드에 안 보이는 조명이 남아 매 프레임 그리지 않게 한다.
+    private static func lighting(distance: Double) -> Double {
+        let closeness = 1 - min(1, distance)
+        guard closeness > Metrics.lightingCutoff else { return 0 }
+        return closeness * closeness * (3 - 2 * closeness)
     }
 }
 
