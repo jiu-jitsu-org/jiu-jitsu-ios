@@ -588,6 +588,8 @@ public enum WebBridgeInboundMessage: Equatable, Sendable {
 public enum ContentCreatedKind: String, Equatable, Sendable {
     case post = "POST"
     case comment = "COMMENT"
+    /// 밸런스 게임 투표가 서버에 반영되고 선택이 남음(#543). 웹은 연타를 서버와 맞춘 뒤 한 번 보낸다.
+    case vote = "VOTE"
 }
 
 public struct OpenUserProfilePayload: Equatable, Sendable {

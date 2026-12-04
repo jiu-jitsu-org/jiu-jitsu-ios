@@ -106,6 +106,7 @@ extension AppTabFeature {
         state.authInfo = .guest
         state.isDeviceNotificationAlertPresented = false
         state.isNotificationPromptPresented = false
+        state.didTapNotificationPromptAllow = false
         state.pendingWebLoginTab = nil
         state.pendingCompetitionRecord = nil
         // 이전 계정으로 대회 탭에 쌓아 둔 상세·프로필도 닫는다.
