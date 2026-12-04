@@ -254,6 +254,13 @@ public struct MyStyleSettingView: View {
             store.send(action, animation: StageMetrics.reducedSwapAnimation)
             return
         }
+        // 무대가 이미 있고 다른 카드로 바꿀 때 — 무대는 스스로 옮겨 가므로 화면 전체를 애니메이션 묶음으로 다시 그리지 않는다.
+        // 묶음 안에서 매 프레임 그리는 무대 · 아래 줄 배치까지 한꺼번에 움직여 넘기는 첫 프레임이 멈칫했다.
+        // 아래 줄은 고른 값에 붙인 애니메이션(selectedStylesPreview)으로 전처럼 움직인다.
+        if current != nil, style != nil {
+            store.send(action)
+            return
+        }
         swapGeometry.aim(at: CardSwapGeometry.slotKey(for: style), cardSize: StageMetrics.cardSize)
         store.send(action, animation: StageMetrics.swapAnimation)
     }
@@ -428,6 +435,8 @@ public struct MyStyleSettingView: View {
             .scaleEffect(lineHighlight && !reduceMotion ? CardMetrics.highlightScale : 1, anchor: .bottom)
         }
         .frame(height: StageMetrics.lineHeight)  // GeometryReader에 높이 제약 설정
+        // 고른 칸이 커지고 밝아지며 옆 칸이 비켜나는 움직임 — 카드를 바꿀 땐 묶음 없이 보내므로(styleTapped) 여기서 붙인다
+        .animation(reduceMotion ? StageMetrics.reducedSwapAnimation : StageMetrics.swapAnimation, value: store.selectedFavoriteStyle?.id)
     }
     
     /// 스크롤이 필요한지 계산

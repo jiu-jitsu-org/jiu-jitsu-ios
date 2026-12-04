@@ -358,8 +358,11 @@ struct VelvetCard3D<Front: View, Back: View>: View {
     let space: VelvetSpace
     /// 옆 카드를 흐리게 덮는 정도
     var veil: Double = 0
-    /// 면 조명 · 테두리 빛. 작은 카드(MY 칸)는 꺼서 납작하게 보이게 한다 — 두께만 남는다.
-    var isLit: Bool = true
+    /// 면 조명 · 테두리 빛의 세기(0~1). 0이면 그리지 않는다.
+    /// 작은 카드(MY 칸)는 꺼서 납작하게 보이게 하고(두께만 남는다), 무대의 옆 카드는 가운데로 올수록 서서히 켠다.
+    var lighting: Double = 1
+
+    private var isLit: Bool { lighting > 0 }
     @ViewBuilder let front: Front
     @ViewBuilder let back: Back
 
@@ -387,14 +390,8 @@ struct VelvetCard3D<Front: View, Back: View>: View {
                     .projectionEffect(space.projection(size: size, offset: [0, 0, Double(depth)]))
             }
 
-            Group {
-                if frontShowing {
-                    face(front, isBack: false, light: light)
-                } else {
-                    face(back, isBack: true, light: light)
-                }
-            }
-            .projectionEffect(space.projection(size: size, offset: [0, 0, Double(faceDepth)], flipped: !frontShowing))
+            faces(frontShowing: frontShowing, light: light)
+                .projectionEffect(space.projection(size: size, offset: [0, 0, Double(faceDepth)], flipped: !frontShowing))
 
             if isLit {
                 bloomRing(light)
@@ -408,19 +405,35 @@ struct VelvetCard3D<Front: View, Back: View>: View {
         .frame(width: size.width, height: size.height)
     }
 
-    private func face(_ content: some View, isBack: Bool, light: VelvetLighting) -> some View {
-        content
-            .frame(width: size.width, height: size.height)
-            .overlay {
-                if isLit {
-                    VelvetFaceLighting(light: light, isBack: isBack, size: size, cornerRadius: cornerRadius, unit: unit)
-                }
+    /// 앞뒤 두 면을 늘 두고 보이는 면만 켠다. 옆면을 지날 때마다 면을 새로 만들면 그 프레임이 무겁다 —
+    /// 카드를 고르면 한 바퀴 돌아 넘기는 동안 두 번 바뀌고, 뒷면은 큰 그림에 필터가 넷이다.
+    /// 면 그림은 돌아도 바뀌지 않으니 한 번 그려 둔 판(drawingGroup)을 쓰고, 조명만 매 프레임 그린다.
+    private func faces(frontShowing: Bool, light: VelvetLighting) -> some View {
+        ZStack {
+            front
+                .frame(width: size.width, height: size.height)
+                .drawingGroup()
+                .opacity(frontShowing ? 1 : 0)
+            back
+                .frame(width: size.width, height: size.height)
+                .drawingGroup()
+                .opacity(frontShowing ? 0 : 1)
+        }
+        .frame(width: size.width, height: size.height)
+        .overlay {
+            if isLit {
+                VelvetFaceLighting(light: light, isBack: !frontShowing, size: size, cornerRadius: cornerRadius, unit: unit)
+                    .opacity(lighting)
             }
-            .overlay {
-                Color(hex: "#E9E4F5").opacity(veil)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-            .compositingGroup()
+        }
+        .overlay {
+            Color(hex: "#E9E4F5").opacity(veil)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+        // 조명(무지개 결 · 반사 띠 · 테두리 빛)은 카드가 도는 만큼 매 프레임 바뀐다. 그냥 합성(compositingGroup)하면
+        // 이 그라데이션을 메인 스레드에서 CPU로 다시 칠해(실기기 측정: 넘길 때 프레임당 15~22ms) 프레임이 끊겼다.
+        // 한 덩어리로 합성하는 건 같고, 그리기만 GPU(Metal)로 옮긴다.
+        .drawingGroup()
     }
 
     private var bloomInset: CGFloat { 5 * unit }
@@ -441,9 +454,16 @@ struct VelvetCard3D<Front: View, Back: View>: View {
             )
             .frame(width: bloomSize.width, height: bloomSize.height)
             .blur(radius: 5 * unit)
-            .opacity(light.rimOpacity * 0.9)
+            // 매 프레임 바뀌는 그라데이션이라 GPU로 그린다(faces 참고). 번짐이 판 밖으로 퍼지므로 둘레를 넉넉히 두고 묶은 뒤 크기는 되돌린다.
+            .padding(bloomOverflow)
+            .drawingGroup()
+            .padding(-bloomOverflow)
+            .opacity(light.rimOpacity * 0.9 * lighting)
             .allowsHitTesting(false)
     }
+
+    /// 번짐(blur 5)이 판 밖으로 퍼지는 폭보다 넉넉하게
+    private var bloomOverflow: CGFloat { 20 * unit }
 }
 
 /// 보이는 면 위에 겹치는 빛 — 무지개 결 · 반사 띠 · 그늘 · 모서리 반사 · 테두리 빛

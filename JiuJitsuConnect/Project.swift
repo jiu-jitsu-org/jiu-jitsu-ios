@@ -119,6 +119,9 @@ let appInfoPlist: [String: Plist.Value] = {
         // 런치스크린이 파란 바탕이라 시계·배터리 글자를 흰색으로 시작한다. 이후 화면은 각 화면이 정한다
         "UIStatusBarStyle": "UIStatusBarStyleLightContent",
         "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"],
+        // iPhone은 이 키가 없으면 앱이 직접 그리는 움직임(TimelineView · 애니메이션)이 60Hz로 묶인다.
+        // 스크롤은 120Hz라 최애 기술 카드처럼 계속 움직이는 화면만 덜 부드러워 보였다.
+        "CADisableMinimumFrameDurationOnPhone": true,
 
         "UIAppFonts": [
             "Pretendard-Medium.otf",
