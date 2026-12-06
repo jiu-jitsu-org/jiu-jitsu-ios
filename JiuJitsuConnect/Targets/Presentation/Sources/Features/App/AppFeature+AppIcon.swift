@@ -28,6 +28,13 @@ extension AppFeature {
                 state.appIconBelt = nil
                 return .none
             }
+            switch action {
+            case .destination(.presented(.appTab(.internal(.webLogoutCompleted)))),
+                 .destination(.presented(.appTab(.myPage(.delegate(.settings(.didWithdrawSuccessfully)))))):
+                state.hasSignedOutThisRun = true
+            default:
+                break
+            }
             guard let belt = Self.targetBelt(state), state.appIconBelt != .some(belt) else { return .none }
             state.appIconBelt = .some(belt)
             // 띠가 잇달아 바뀌면 앞선 변경을 취소해 두 변경이 겹치지 않게 한다.
@@ -40,15 +47,17 @@ extension AppFeature {
         }
 
         /// 아이콘이 따를 띠. 바깥 nil은 아직 모름 — 스플래시 중이거나 MY 프로필을 아직 못 받았으면 아이콘을 그대로 둔다.
-        /// 안쪽 nil은 기본 아이콘(게스트 · 로그인 화면 · 띠를 정하지 않은 회원).
+        /// 안쪽 nil은 기본 아이콘(로그아웃 · 탈퇴 뒤의 게스트 · 로그인 화면, 띠를 정하지 않은 회원).
+        /// 앱을 켤 때 거치는 게스트 · 로그인 화면은 아직 모름이다. 여기서 기본으로 바꾸면 회원 프로필이 오자마자
+        /// 띠 아이콘으로 되돌아가 iOS 알림이 두 번 뜬다. 로그아웃 없이 세션만 끝나면 띠 아이콘이 남는다.
         private static func targetBelt(_ state: State) -> BeltRank?? {
             switch state.destination {
             case let .appTab(appTab)?:
-                if appTab.authInfo.isGuest { return .some(nil) }
+                if appTab.authInfo.isGuest { return state.hasSignedOutThisRun ? .some(nil) : nil }
                 guard let profile = appTab.myPage.communityProfile else { return nil }
                 return .some(profile.beltRank)
             case .login?:
-                return .some(nil)
+                return state.hasSignedOutThisRun ? .some(nil) : nil
             case .splash?, nil:
                 return nil
             }
