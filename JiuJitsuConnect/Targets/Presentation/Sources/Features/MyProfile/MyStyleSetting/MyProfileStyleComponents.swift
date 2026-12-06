@@ -211,7 +211,9 @@ public struct MyProfileStyleSectionView: View {
 
     private func accessibilityLabel(for item: Item) -> String {
         guard showsOpen else { return "최애 \(item.type.title) 카드, 뒤집혀 있음" }
-        return "최애 \(item.type.title), \(item.style?.tabTitle ?? "없음")"
+        // 화면 글자와 같게 — 내 프로필의 빈 칸은 '선택하기', 남의 프로필은 '없음'
+        let emptyTitle = onStyleCardTapped == nil ? "없음" : "아직 안 골랐어요, 선택하기"
+        return "최애 \(item.type.title), \(item.style?.tabTitle ?? emptyTitle)"
     }
 
     // MARK: - Hint
