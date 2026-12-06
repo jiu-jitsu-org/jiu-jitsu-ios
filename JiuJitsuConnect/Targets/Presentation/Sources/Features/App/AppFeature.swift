@@ -37,6 +37,9 @@ public struct AppFeature: Sendable {
         var analytics = AnalyticsState()
         /// 이번 실행에서 앱 아이콘을 맞춘 띠. 바깥 nil은 아직 맞추지 않음, 안쪽 nil은 기본 아이콘.
         var appIconBelt: BeltRank??
+        /// 이번 실행에서 로그아웃하거나 탈퇴했음. 그 뒤의 게스트 · 로그인 화면만 기본 아이콘으로 되돌린다 —
+        /// 앱을 켤 때 잠깐 거치는 게스트 · 로그인 화면은 회원인지 아직 모르는 것이라 아이콘을 건드리지 않는다.
+        var hasSignedOutThisRun = false
 
         public init() {}
     }

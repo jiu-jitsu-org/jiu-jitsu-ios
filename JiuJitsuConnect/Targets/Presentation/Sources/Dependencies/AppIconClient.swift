@@ -2,7 +2,7 @@
 //  AppIconClient.swift
 //  Presentation
 //
-//  홈 화면 앱 아이콘을 내 띠 색으로 바꾼다. 띠가 없거나 게스트면 기본 아이콘이다.
+//  홈 화면 앱 아이콘을 내 띠 색으로 바꾼다. 띠가 없거나 로그아웃 · 탈퇴하면 기본 아이콘이다.
 //  아이콘을 바꿀 때마다 iOS가 알림 창을 띄우므로 지금 아이콘과 같으면 바꾸지 않는다.
 //  아이콘 이름은 `Project.swift`의 `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`와 앱 에셋의 `AppIcon-*`과 맞춘다.
 //
