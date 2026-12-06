@@ -333,6 +333,7 @@ public struct MyProfileView: View {
             } else if showsDefaultScreen {
                 EmptyStyleView(
                     showsRegisterButton: !store.authInfo.isGuest,
+                    beltRank: store.communityProfile?.beltRank,
                     onRegisterStyleTapped: { store.send(.view(.registerStyleButtonTapped)) }
                 )
                 .padding(.bottom, 18)

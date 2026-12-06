@@ -159,12 +159,6 @@ public enum Assets {
       public static let styleTakedown = ImageAsset(name: "MyProfile/Background/style-takedown")
       public static let styleTopPosition = ImageAsset(name: "MyProfile/Background/style-top-position")
     }
-    public enum Card {
-      public static let styleArmLock = ImageAsset(name: "MyProfile/Card/style-arm-lock")
-      public static let styleEscapeDefense = ImageAsset(name: "MyProfile/Card/style-escape-defense")
-      public static let styleGuardPosition = ImageAsset(name: "MyProfile/Card/style-guard-position")
-      public static let styleTopPosition = ImageAsset(name: "MyProfile/Card/style-top-position")
-    }
     public enum Icon {
       public static let badgeCheckLight = ImageAsset(name: "MyProfile/Icon/badge-check-light")
       public static let beltBlack = ImageAsset(name: "MyProfile/Icon/belt-black")

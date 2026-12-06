@@ -78,12 +78,6 @@ extension CatalogAssetGroup {
             CatalogAssetItem(name: "styleTakedown", asset: Assets.MyProfile.Background.styleTakedown),
             CatalogAssetItem(name: "styleTopPosition", asset: Assets.MyProfile.Background.styleTopPosition),
         ]),
-        CatalogAssetGroup(name: "MyProfile.Card", items: [
-            CatalogAssetItem(name: "styleArmLock", asset: Assets.MyProfile.Card.styleArmLock),
-            CatalogAssetItem(name: "styleEscapeDefense", asset: Assets.MyProfile.Card.styleEscapeDefense),
-            CatalogAssetItem(name: "styleGuardPosition", asset: Assets.MyProfile.Card.styleGuardPosition),
-            CatalogAssetItem(name: "styleTopPosition", asset: Assets.MyProfile.Card.styleTopPosition),
-        ]),
         CatalogAssetGroup(name: "MyProfile.Icon", items: [
             CatalogAssetItem(name: "badgeCheckLight", asset: Assets.MyProfile.Icon.badgeCheckLight),
             CatalogAssetItem(name: "beltBlack", asset: Assets.MyProfile.Icon.beltBlack),

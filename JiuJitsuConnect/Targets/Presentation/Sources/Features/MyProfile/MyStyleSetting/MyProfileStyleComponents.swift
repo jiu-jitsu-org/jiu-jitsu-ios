@@ -474,6 +474,8 @@ private struct FavoriteStyleCardFront: View {
 public struct EmptyStyleView: View {
     // 비로그인 MY(#242)는 등록할 수 없어 버튼 없이 안내와 카드만 보인다.
     var showsRegisterButton: Bool = true
+    /// 장식 카드 캐릭터가 맬 띠 — 없으면 파랑 · 검정 · 보라(가운데)를 섞어 보여 준다
+    var beltRank: BeltRank?
     let onRegisterStyleTapped: () -> Void
 
     public var body: some View {
@@ -497,7 +499,7 @@ public struct EmptyStyleView: View {
                 .padding(.top, 24)
             }
 
-            DecorativeCardsView()
+            DecorativeCardsView(beltRank: beltRank)
                 .padding(.top, 16)
         }
     }
@@ -505,89 +507,73 @@ public struct EmptyStyleView: View {
 
 // MARK: - DecorativeCardsView
 
-/// 장식용 스타일 카드 배치 뷰
+/// 장식용 최애 기술 카드 더미 — MY 최애 기술 칸과 같은 벨벳 카드(흰 카드 + 내 띠 캐릭터 그림)를 기울여 쌓는다.
+/// 띠를 등록했으면 세 장 모두 내 띠, 안 했으면 파랑 · 검정에 가운데 보라를 한 장씩 섞어 보여 준다.
 private struct DecorativeCardsView: View {
+    let beltRank: BeltRank?
+
+    private enum Metrics {
+        static let cardWidth: CGFloat = 118
+        /// MY 칸 카드와 같은 비율
+        static let cardHeight: CGFloat = cardWidth / (827.0 / 972.0)
+        static let height: CGFloat = 282
+    }
+
     var body: some View {
         GeometryReader { geometry in
             let centerX = geometry.size.width / 2
-            
-            ZStack(alignment: .top) {
-                decorativeCard(config: .guardPosition, centerX: centerX)
-                decorativeCard(config: .topPosition, centerX: centerX)
-                decorativeCard(config: .armLock, centerX: centerX)
-                decorativeCard(config: .escapeDefense, centerX: centerX)
+
+            ZStack {
+                ForEach(DecorativeCardConfig.all) { config in
+                    decorativeCard(config)
+                        .rotationEffect(.degrees(config.rotationDegrees))
+                        .position(x: centerX + config.centerX, y: config.centerY)
+                }
             }
         }
-        .frame(height: 282)
+        .frame(height: Metrics.height)
         // 장식 그림이라 VoiceOver에서는 건너뛴다(그림 이름을 읽지 않게).
         .accessibilityHidden(true)
     }
-    
-    private func decorativeCard(config: DecorativeCardConfig, centerX: CGFloat) -> some View {
-        config.image
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .frame(width: config.width, height: config.height)
-            .rotationEffect(.degrees(config.rotationDegrees))
-            .position(
-                x: centerX + config.xPosition + config.width / 2,
-                y: config.yPosition + config.height / 2
+
+    private func decorativeCard(_ config: DecorativeCardConfig) -> some View {
+        let size = CGSize(width: Metrics.cardWidth, height: Metrics.cardHeight)
+        let belt = beltRank ?? config.fallbackBelt
+        return VelvetFlipCard(angle: 0, size: size, beltRank: belt) {
+            FavoriteStyleCardFront(
+                category: config.type.title,
+                style: config.style,
+                beltRank: belt,
+                isEditable: false
             )
-            .zIndex(config.zIndex)
+            .frame(width: size.width, height: size.height)
+        } back: {
+            EmptyView()
+        }
+        .shadow(color: .black.opacity(0.04), radius: 6, y: 2)
     }
 }
 
 // MARK: - DecorativeCardConfig
 
-/// 장식용 카드 설정
-private struct DecorativeCardConfig {
-    let image: Image
-    let width: CGFloat
-    let height: CGFloat
-    let xPosition: CGFloat
-    let yPosition: CGFloat
+/// 장식용 카드 한 장 — 무엇을 그릴지와 놓는 자리(가운데 기준) · 기울기
+private struct DecorativeCardConfig: Identifiable {
+    let type: MyStyleSettingType
+    let style: any StyleSelectable
+    let centerX: CGFloat
+    let centerY: CGFloat
     let rotationDegrees: Double
-    let zIndex: Double
-    
-    static let guardPosition = DecorativeCardConfig(
-        image: Assets.MyProfile.Card.styleGuardPosition.swiftUIImage,
-        width: 151.09,
-        height: 117.58,
-        xPosition: -2.49,
-        yPosition: 26,
-        rotationDegrees: 16.33,
-        zIndex: 3
-    )
-    
-    static let topPosition = DecorativeCardConfig(
-        image: Assets.MyProfile.Card.styleTopPosition.swiftUIImage,
-        width: 142,
-        height: 110.51,
-        xPosition: -152.36,
-        yPosition: 59,
-        rotationDegrees: -16.18,
-        zIndex: 0
-    )
-    
-    static let armLock = DecorativeCardConfig(
-        image: Assets.MyProfile.Card.styleArmLock.swiftUIImage,
-        width: 153.67,
-        height: 119.6,
-        xPosition: -33.49,
-        yPosition: 110,
-        rotationDegrees: -11.04,
-        zIndex: 2
-    )
-    
-    static let escapeDefense = DecorativeCardConfig(
-        image: Assets.MyProfile.Card.styleEscapeDefense.swiftUIImage,
-        width: 132.43,
-        height: 103.09,
-        xPosition: -109.64,
-        yPosition: 163.46,
-        rotationDegrees: 5.83,
-        zIndex: 1
-    )
+    /// 띠를 등록하지 않았을 때 이 카드에 쓰는 띠
+    let fallbackBelt: BeltRank
+
+    var id: String { type.title }
+
+    /// 뒤에 깔리는 것부터
+    static let all: [DecorativeCardConfig] = [
+        DecorativeCardConfig(type: .position, style: PositionType.top, centerX: -96, centerY: 100, rotationDegrees: -14, fallbackBelt: .blue),
+        DecorativeCardConfig(type: .technique, style: TechniqueType.escapes, centerX: 96, centerY: 96, rotationDegrees: 12, fallbackBelt: .black),
+        DecorativeCardConfig(type: .submission, style: SubmissionType.armLocks, centerX: 4, centerY: 168, rotationDegrees: -4, fallbackBelt: .purple)
+    ]
 }
 
 // MARK: - Preview
