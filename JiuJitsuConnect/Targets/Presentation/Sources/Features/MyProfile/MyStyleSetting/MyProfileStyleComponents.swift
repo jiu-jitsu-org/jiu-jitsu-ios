@@ -142,9 +142,7 @@ public struct MyProfileStyleSectionView: View {
                     category: item.type.title,
                     style: item.style,
                     beltRank: beltRank,
-                    // 좁은 기기(375pt)에서는 한 줄에 다 들어가지 않는다. '지정해 주세요'로 띄어 써(#400)
-                    // 넘어갈 때는 띄어쓰기 자리에서 '지정해/주세요'로 넘어간다.
-                    emptyText: onStyleCardTapped == nil ? "아직 안 골랐어요" : "지정해 주세요"
+                    isEditable: onStyleCardTapped != nil
                 )
                 .frame(width: cardWidth, height: cardHeight)
             } back: {
@@ -335,7 +333,10 @@ private struct FavoriteStyleCardFront: View {
     let category: String
     let style: (any StyleSelectable)?
     let beltRank: BeltRank?
-    let emptyText: String
+    /// 내 프로필이면 눌러서 고를 수 있다
+    let isEditable: Bool
+
+    private var emptyText: String { isEditable ? "선택하기" : "없음" }
 
     var body: some View {
         Group {
@@ -415,27 +416,53 @@ private struct FavoriteStyleCardFront: View {
         }
     }
 
+    /// 아직 안 고른 칸 — 고른 카드와 같은 흰 카드에, 그림 자리만 옅은 회색 면으로 비워 둔다.
+    /// 아래 분류 · 글자 칸은 고른 카드와 같은 높이 · 자리라 세 장의 글자 줄이 맞는다.
     private var empty: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color.primitive.coolGray.cg50)
-                .frame(width: 36, height: 36)
+        VStack(spacing: 0) {
+            Color.primitive.coolGray.cg50
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay { emptyMark }
+                .clipShape(RoundedRectangle(cornerRadius: FavoriteStyleCardMetrics.cornerRadius - FavoriteStyleCardMetrics.inset))
+                .accessibilityHidden(true)
+                .padding(.bottom, 6)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(spacing: 0) {
                 Text(category)
-                    .font(Font.pretendard.bodyS)
-                    .foregroundStyle(Color.component.skillCard.default.labelText)
+                    .font(.pretendard.custom(weight: .medium, size: 11))
+                    .foregroundStyle(Color(hex: "#8D8D8D"))
 
                 Text(emptyText)
-                    .font(.pretendard.custom(weight: .semiBold, size: 16))
-                    .foregroundStyle(Color.component.skillCard.default.titleTextEmpty)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .font(.cookieRun.custom(weight: .black, size: 15))
+                    .foregroundStyle(Color(hex: "#111111"))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(.horizontal, 10)
             }
+            .frame(height: FavoriteStyleCardMetrics.labelHeight)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.component.skillCard.default.bg)
+        .padding(.horizontal, FavoriteStyleCardMetrics.inset)
+        .padding(.top, FavoriteStyleCardMetrics.inset)
+        .padding(.bottom, 9)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.white)
+    }
+
+    /// 내 프로필은 고를 수 있어 + , 남의 프로필은 고를 수 없어 로고 — 둘 다 회색 면 위에 옅게
+    @ViewBuilder
+    private var emptyMark: some View {
+        if isEditable {
+            Text("+")
+                .font(.cookieRun.custom(weight: .black, size: 56))
+                .foregroundStyle(Color.black.opacity(0.12))
+        } else {
+            Assets.Splash.logo.swiftUIImage
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 40)
+                .foregroundStyle(Color.black.opacity(0.12))
+        }
     }
 }
 
