@@ -210,13 +210,13 @@ private struct DebugDomainAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         content.alert(
-            "웹뷰 도메인 변경 (테스트)",
+            "테스트 서버: \(ServerEnvironment.current.debugConnectionLabel)",
             isPresented: Binding(
                 get: { store.isDebugURLAlertPresented },
                 set: { if !$0 { store.send(.view(.debugURLAlertDismissed)) } }
             )
         ) {
-            // 플레이스홀더는 실제 기본값(Info.plist WEB_URL)과 일치시킨다.
+            // 플레이스홀더는 실제 기본값(이번 실행 서버의 웹)과 일치시킨다.
             // 입력 필드를 지웠을 때 "비워두면 어디로 가는지"가 그대로 보여야 오해가 없다.
             TextField(
                 CommunityFeature.defaultWebURLString,
@@ -235,20 +235,31 @@ private struct DebugDomainAlert: ViewModifier {
             // 입력한 주소를 실제 유니버설 링크와 같은 경로로 태워 게시글 상세를 연다.
             Button("딥링크로 열기") { store.send(.view(.debugDeepLinkOpenTapped)) }
 
-            // 운영/개발은 입력 없이 한 번에 전환한다. 값이 주입되지 않은 구성(Release)에서는
-            // 버튼 자체를 만들지 않아 빈 주소로 로드되는 일이 없게 한다.
-            ForEach(CommunityFeature.DebugServer.allCases, id: \.self) { server in
-                if !server.urlString.isEmpty {
-                    Button(server.title, role: server == .prod ? .destructive : nil) {
-                        store.send(.view(.debugServerTapped(server)))
-                    }
+            // 운영/개발은 입력 없이 고른다(앱 API · 웹 함께, 다음 실행부터). 후보 주소가 없는 구성(Release)에서는 버튼이 없다.
+            ForEach(ServerEnvironment.switchableServers, id: \.self) { server in
+                Button(
+                    server == ServerEnvironment.current ? "\(server.debugTitle) (지금)" : server.debugTitle,
+                    role: server == .prod ? .destructive : nil
+                ) {
+                    store.send(.view(.debugServerTapped(server)))
                 }
             }
 
             Button("취소", role: .cancel) {}
         } message: {
-            Text("불러올 웹뷰 주소를 입력하세요. 예) 192.168.0.10:3000\n스킴(http/https)을 생략하면 http로 처리되고, 비워두고 적용하면 기본값으로 복원됩니다.\n운영·개발 서버는 아래 버튼으로 바로 전환됩니다.\n[딥링크로 열기]는 입력한 전체 주소(https://…/community/123)를 유니버설 링크처럼 열어봅니다.")
+            Text(Self.message)
         }
+    }
+}
+
+private extension DebugDomainAlert {
+    static var message: String {
+        let pending = ServerEnvironment.selected
+        let restartLine = pending == ServerEnvironment.current ? "" : "재시작 후: \(pending.debugTitle)\n\n"
+        return restartLine
+            + "운영·개발 서버 버튼은 앱 API와 웹을 함께 바꾸고 로그아웃합니다. 앱을 다시 켜면 적용됩니다.\n"
+            + "[적용]은 웹뷰 주소만 바꿉니다. 예) 192.168.0.10:3000\n스킴(http/https)을 생략하면 http로 처리되고, 비워두고 적용하면 서버 기본값으로 복원됩니다.\n"
+            + "[딥링크로 열기]는 입력한 전체 주소(https://…/community/123)를 유니버설 링크처럼 열어봅니다."
     }
 }
 

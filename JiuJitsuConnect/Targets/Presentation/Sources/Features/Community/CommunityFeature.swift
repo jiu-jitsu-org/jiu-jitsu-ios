@@ -23,31 +23,6 @@ public struct CommunityFeature: Sendable {
         case connectionWatch
     }
 
-    /// 테스트용 도메인 변경 다이얼로그에서 한 번에 전환할 수 있는 서버 후보.
-    /// 값은 Info.plist에 구성별로 주입되며, Release 구성에서는 비어 있다(버튼도 노출되지 않음).
-    public enum DebugServer: String, CaseIterable, Sendable, Equatable {
-        case prod
-        case dev
-
-        var title: String {
-            switch self {
-            case .prod: return "운영 서버"
-            case .dev: return "개발 서버"
-            }
-        }
-
-        private var infoPlistKey: String {
-            switch self {
-            case .prod: return "DEBUG_WEB_URL_PROD"
-            case .dev: return "DEBUG_WEB_URL_DEV"
-            }
-        }
-
-        var urlString: String {
-            WebEnvironment.string(forKey: infoPlistKey)
-        }
-    }
-
     @ObservableState
     public struct State: Equatable {
         /// 이 목록 웹뷰가 마지막으로 알린 화면(screen_view, #425). 보일 때 루트 분석 리듀서가 기록한다.
@@ -163,7 +138,7 @@ public struct CommunityFeature: Sendable {
             case debugChangeDomainTapped
             case debugURLInputChanged(String)
             case debugURLApplyTapped
-            case debugServerTapped(DebugServer)
+            case debugServerTapped(ServerEnvironment.Server)
             case debugURLAlertDismissed
             // 입력한 주소를 실제 유니버설 링크와 같은 파서·라우팅에 태워 본다.
             case debugDeepLinkOpenTapped
@@ -203,6 +178,10 @@ public struct CommunityFeature: Sendable {
             case myProfileRequested
             // 테스트용 '딥링크로 열기'(DEBUG/BETA) → 부모가 실제 유니버설 링크와 같은 경로(.deepLink)로 보낸다.
             case debugDeepLinkRequested(DeepLink)
+            // 테스트용 서버 전환(DEBUG/BETA)에서 다른 서버를 고름(#551) → 부모가 로그아웃하고 재시작 안내를 띄운다.
+            case debugServerChangeRequested(ServerEnvironment.Server)
+            // 테스트용 웹 주소(IP)를 바꾸거나 걷어 홈 웹 origin이 바뀜 → 부모가 대회 탭 웹도 같은 origin으로 다시 만든다.
+            case debugWebOriginChanged
             // 홈 웹(피드·글 상세·알림함)의 관심 대회 '알림 받기' · 상세 종의 기기 알림 상태(#257 · #395) → 부모가 꺼짐 안내 · 토큰 등록을 맡는다.
             case competitionAlertsChecked(DeviceNotificationCheck)
             // 이 스택에 쌓인 MY · 남의 프로필 띠 묻기에서 내 프로필을 저장함 → 부모가 열린 웹뷰 모두에 PROFILE_UPDATED를 보낸다.
@@ -353,19 +332,28 @@ public struct CommunityFeature: Sendable {
 
             case .view(.debugURLApplyTapped):
                 state.isDebugURLAlertPresented = false
+                let previousOrigin = Self.origin(of: state.url)
                 Self.setDebugOverrideURLString(Self.normalizedURLString(state.debugURLInput))
                 Self.reloadCommunity(&state)
-                return .none
+                // 주소가 그대로면(새로고침 용도) 대회 탭에 쌓인 화면 · 입력을 지우지 않는다.
+                return Self.origin(of: state.url) == previousOrigin ? .none : .send(.delegate(.debugWebOriginChanged))
 
             case let .view(.debugServerTapped(server)):
                 state.isDebugURLAlertPresented = false
-                // 고른 서버가 이 빌드 구성의 기본값과 같으면 오버라이드를 지운다.
-                // 그래야 이후 구성의 WEB_URL이 바뀌어도 옛 주소에 고정되지 않는다.
-                let selected = server.urlString
-                let isDefault = !selected.isEmpty && selected == Self.defaultWebURLString
-                Self.setDebugOverrideURLString(isDefault ? nil : Self.normalizedURLString(selected))
-                Self.reloadCommunity(&state)
-                return .none
+                // 웹만 바꾼 IP 입력은 걷어 이번 실행 서버의 웹으로 돌린다 — 앱 API와 같은 서버라 섞이지 않는다.
+                var originChanged: Effect<Action> = .none
+#if DEBUG || BETA
+                if WebEnvironment.debugOverrideURL() != nil {
+                    Self.setDebugOverrideURLString(nil)
+                    Self.reloadCommunity(&state)
+                    originChanged = .send(.delegate(.debugWebOriginChanged))
+                }
+#endif
+                // 고른 서버는 다음 실행부터 쓴다. 실행 중에 바꾸면 홈 · 대회 탭 · 상세 · 앱 API가 서로 다른 서버를 본다(#551).
+                // 이번 실행 서버를 고르면 저장만 되돌린다(재시작 대기 취소).
+                ServerEnvironment.select(server)
+                guard server != ServerEnvironment.current else { return originChanged }
+                return .concatenate(originChanged, .send(.delegate(.debugServerChangeRequested(server))))
 
             case .view(.debugURLAlertDismissed):
                 state.isDebugURLAlertPresented = false
@@ -1131,7 +1119,7 @@ public struct CommunityFeature: Sendable {
         return .none
     }
 
-    /// Info.plist WEB_URL — 오버라이드가 없을 때 로드되는 기본 도메인.
+    /// 이번 실행 서버의 웹 도메인 — 오버라이드가 없을 때 로드된다.
     /// 테스트용 도메인 변경 다이얼로그가 "기본값"을 그대로 보여주기 위해 View에도 노출한다.
     static var defaultWebURLString: String {
         WebEnvironment.webURLString
@@ -1195,6 +1183,11 @@ public struct CommunityFeature: Sendable {
         }
     }
 
+    private static func origin(of url: URL?) -> String? {
+        guard let url, let scheme = url.scheme, let host = url.host else { return nil }
+        return "\(scheme)://\(host):\(url.port.map(String.init) ?? "")".lowercased()
+    }
+
     /// 사용자가 입력한 문자열을 로드 가능한 URL 문자열로 정규화한다.
     /// 스킴을 생략하면(`192.168.0.10:3000`) http로 처리해 ip만 입력해도 바로 열리게 한다.
     private static func normalizedURLString(_ raw: String) -> String? {
@@ -1212,6 +1205,24 @@ public struct CommunityFeature: Sendable {
         }
     }
 
+}
+
+// 테스트용 서버 전환(#551) 화면 문구.
+extension ServerEnvironment.Server {
+    var debugTitle: String {
+        switch self {
+        case .prod: return "운영 서버"
+        case .dev: return "개발 서버"
+        }
+    }
+
+    /// 다이얼로그 제목에 쓰는 지금 연결 상태. Debug · Beta는 dev Firebase로 빌드돼 운영에서도 푸시 · 분석은 dev다.
+    var debugConnectionLabel: String {
+        switch self {
+        case .prod: return "운영 서버 · 푸시 · 분석은 dev"
+        case .dev: return "개발 서버"
+        }
+    }
 }
 
 extension CommunityFeature.Path.State: Sendable, Equatable {}

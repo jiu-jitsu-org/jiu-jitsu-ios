@@ -33,6 +33,7 @@ public struct SplashFeature: Sendable {
     @Dependency(\.appVersionClient) var appVersionClient
     @Dependency(\.openURL) var openURL
     @Dependency(\.networkPathClient) var networkPathClient
+    @Dependency(\.firebaseClient) var firebaseClient
 
     @ObservableState
     public struct State: Equatable {
@@ -106,7 +107,7 @@ public struct SplashFeature: Sendable {
                         await send(.internal(.minimumDisplayElapsed))
                     }
                     .cancellable(id: CancelID.minimumDisplay, cancelInFlight: true)
-                return .merge(minimumDisplay, autoLoginEffect(), checkVersion())
+                return .merge(minimumDisplay, autoLoginEffect(), checkVersion(), serverChangeCleanup())
 
             case .deepLinkPending:
                 state.isMinimumDisplaySatisfied = true
@@ -160,6 +161,21 @@ public struct SplashFeature: Sendable {
                 return .none
             }
         }
+    }
+
+    /// 테스트용 서버 전환 뒤 첫 실행이면 지난 서버의 웹 세션 쿠키와 기기 푸시 토큰 연결을 끊는다(#551).
+    /// 저장 토큰은 DependencyContainer가 먼저 지웠다. 지난 서버가 이 기기로 보내는 푸시가 다른 서버 모드에 오지 않게,
+    /// 로그아웃 정리(AppTab `performWebLogout`)와 같은 로컬 정리만 한다.
+    private func serverChangeCleanup() -> Effect<Action> {
+#if DEBUG || BETA
+        guard ServerEnvironment.didChangeSinceLastLaunch else { return .none }
+        return .run { [firebaseClient] _ in
+            await WebSessionCookie.clear()
+            await AppTabFeature.discardDeviceFCMToken(firebaseClient, context: "server change")
+        }
+#else
+        return .none
+#endif
     }
 
     /// 서버의 최소 · 최신 버전을 자동 로그인과 함께 확인한다. 실패하거나 늦으면 안내 없이 진행한다(#326).

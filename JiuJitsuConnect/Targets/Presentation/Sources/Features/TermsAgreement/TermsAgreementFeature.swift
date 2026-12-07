@@ -22,8 +22,8 @@ public struct TermsAgreementFeature: Sendable {
         static let marketingConsent = makeURL(path: "/policies/marketing-consent")
 
         private static func makeURL(path: String) -> URL? {
+            let baseString = WebEnvironment.webURLString
             guard
-                let baseString = Bundle.main.object(forInfoDictionaryKey: "WEB_URL") as? String,
                 !baseString.isEmpty,
                 let base = URL(string: baseString)
             else {
