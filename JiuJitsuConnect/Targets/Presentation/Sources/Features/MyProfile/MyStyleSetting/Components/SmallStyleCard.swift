@@ -61,14 +61,14 @@ struct SmallStyleCard: View {
     
     var body: some View {
         ZStack(alignment: .top) {
-            // 배경 색상 - style마다 다른 색상 사용
+            // 큰 카드 앞면처럼 흰 면에 짙은 글자 — 기술마다 다른 색을 쓰지 않는다(뒤집힌 먹색은 '없음')
             RoundedRectangle(cornerRadius: cornerRadius)
-                .fill(Color(hex: style.smallCardColorHex))
-            
+                .fill(StyleChipColors.front)
+
             // 짧은 타이틀을 상단에 배치 - 중앙 정렬
             Text(style.shortTitle)
                 .font(.cookieRun.custom(weight: .black, size: 16))
-                .foregroundColor(.white)
+                .foregroundColor(StyleChipColors.frontText)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.top, topPadding)
                 .animation(.spring(response: 0.3, dampingFraction: 0.7), value: topPadding)

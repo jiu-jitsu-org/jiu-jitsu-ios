@@ -93,6 +93,7 @@ public struct ComponentColors {
         public let primary = Primary()
         public let white = White()
         public let transparentText = TransparentText()
+        public let tint = Tint()
 
         public struct Dark {
             public let bg = Color.semantic.interactive.strong
@@ -123,6 +124,15 @@ public struct ComponentColors {
             public let text = Color.semantic.interactive.primary
             public let pressedBg = Color.semantic.surface.primarySubtle
             public let disabledBg = Color.semantic.transparent.transparent
+            public let disabledText = Color.semantic.text.disabled
+        }
+
+        /// 주 CTA 옆·아래에 두는 보조 CTA — 연한 파랑 면. 색은 일반 버튼의 tint와 같다.
+        public struct Tint {
+            public let bg = Color.semantic.surface.primarySubtle
+            public let text = Color.semantic.interactive.primary
+            public let pressedBg = Color.semantic.surface.primarySubtlePressed
+            public let disabledBg = Color.semantic.surface.disabled
             public let disabledText = Color.semantic.text.disabled
         }
     }
@@ -173,6 +183,37 @@ public struct ComponentColors {
         }
     }
 
+    // MARK: - TextField Multiline
+    public let textfieldMultiline = TextFieldMultiline()
+
+    public struct TextFieldMultiline {
+        public let `default` = Default()
+        public let focused = Focused()
+        public let filled = Filled()
+        public let disabled = Disabled()
+
+        public struct Default {
+            public let bg = Color.semantic.surface.field
+            public let text = Color.semantic.text.tertiary
+        }
+
+        public struct Focused {
+            public let bg = Color.semantic.surface.field
+            public let border = Color.semantic.border.focus
+            public let text = Color.semantic.text.primary
+        }
+
+        public struct Filled {
+            public let bg = Color.semantic.surface.field
+            public let text = Color.semantic.text.primary
+        }
+
+        public struct Disabled {
+            public let bg = Color.semantic.surface.field
+            public let text = Color.semantic.text.disabled
+        }
+    }
+
     // MARK: - TextField Display
     public let textfieldDisplay = TextFieldDisplay()
     
@@ -211,6 +252,31 @@ public struct ComponentColors {
         public struct Button {
             public let bg = Color.semantic.overlay.container
             public let text = Color.semantic.overlay.textPrimary
+        }
+
+        // 상태 아이콘이 있는 짙은 토스트 — 웹 toast/… 토큰과 같은 값.
+        public let strong = Strong()
+        public let action = ActionText()
+        public let icon = Icon()
+
+        public struct Strong {
+            public let background = Color.primitive.coolGray.cg900
+            public let shadow = Color(red: 13 / 255, green: 13 / 255, blue: 13 / 255).opacity(0.22)
+        }
+        public struct ActionText {
+            public let text = Color.primitive.blue.b300
+            public let pressedBg = Color.semantic.surface.onDarkPressedBg
+        }
+        public struct Icon {
+            public let success = Color.primitive.blue.b300
+            public let info = Color.semantic.icon.subtle
+            /// Figma 팔레트에 아직 없는 노랑 — 토큰이 생기면 바꾼다(웹도 임시 값 #FFC233).
+            public let warning = Color(red: 1, green: 194 / 255, blue: 51 / 255)
+            public let error = Color.primitive.red.r500
+            /// 색 면 위의 짙은 기호
+            public let mark = Color.semantic.icon.primary
+            /// 실패 아이콘의 흰 기호
+            public let markOnError = Color.semantic.icon.onDark
         }
     }
 
@@ -260,9 +326,10 @@ public struct ComponentColors {
             public let label = Color.semantic.interactive.primary
         }
 
+        // 떠 있는 유리 탭 바는 뒤 화면이 비쳐 옅은 회색(300)이 거의 안 보였다(#295). 보조 글자와 같은 500으로 둔다.
         public struct Unselected {
-            public let icon = Color.semantic.icon.tertiary
-            public let label = Color.semantic.text.tertiary
+            public let icon = Color.semantic.icon.secondary
+            public let label = Color.semantic.text.secondary
         }
     }
 
@@ -275,6 +342,7 @@ public struct ComponentColors {
         public struct Setting {
             public let text = Color.semantic.text.primary
             public let background = Color.semantic.surface.container
+            public let pressedBackground = Color.semantic.surface.containerPressed
             public let subText = Color.semantic.text.secondary
             public let icon = Color.semantic.icon.secondary
             public let leadingIcon = Color.semantic.icon.primary
@@ -289,6 +357,16 @@ public struct ComponentColors {
         public let text = Color.semantic.text.primary
         public let background = Color.semantic.surface.container
         public let iconButton = Color.semantic.icon.primary
+        public let destructiveText = Color.semantic.destructive.destructive
+        // 머리줄 오른쪽 글자 버튼(삭제·취소) — 화면마다 다르던 색을 회색 하나로 맞춘다
+        public let actionText = Color.semantic.text.secondary
+        public let actionDisabledText = Color.semantic.text.disabled
+        // 머리줄 뒤로가기 — 옅은 파랑 칸 안의 화살표
+        public let backButtonBackground = Color.primitive.blue.b50
+        public let backButtonIcon = Color.semantic.interactive.primary
+        // 커뮤니티 헤더 내 사진 버튼 — 사진이 없을 때의 원 배경(E5E7EB, 스케일에 대응 값 없음)과 기본 사람 아이콘
+        public let avatarPlaceholder = Color(hex: "#E5E7EB")
+        public let avatarDefaultIcon = Color.semantic.icon.primary
     }
 
     // MARK: - Bottom Sheet
@@ -360,9 +438,67 @@ public struct ComponentColors {
             public let purple = Color(hex: "#CD57FF")
             public let brwon = Color(hex: "#A66040")
             public let black = Color(hex: "#2D2D2D")
+            /// 검은띠의 빨간 바 색 — 앱 띠 그림의 빨간 바에서 뽑았다. 경고용 Red-500은 넓은 바탕에 깔면 눈이 아파 쓰지 않는다.
+            public let blackBeltBar = Color(hex: "#AC2828")
         }
     }
     
+    // MARK: - My Belt (#320)
+    /// MY 헤더 바탕·사진 링·벨트 카드에 칠하는 띠 색. 그라데이션 없이 띠 색 그대로.
+    public let myBelt = MyBelt()
+
+    public struct MyBelt {
+        // 아래 회색 바탕(Gray-25 #EDEFEF)보다 조금 밝은 무채색 — #F4F4F2는 노란 기가 돌아 바탕과 섞여 경계가 흐렸다.
+        // 노란 기가 도는 회색은 아이보리처럼 보여 쓰지 않는다.
+        public let white = Color(hex: "#F7F8F8")
+        public let blue = Color(hex: "#0091FF")
+        public let purple = Color(hex: "#CD57FF")
+        public let brown = Color(hex: "#A66040")
+        public let black = Color(hex: "#2D2D2D")
+        // 키즈 띠 — 띠 모델에 생기면 이 색을 쓴다(서버가 아직 받지 않아 지금은 쓰는 곳 없음).
+        // grey #7E8189 · yellow #F2BE22 (밝은 띠) · orange #F07F22 · green #2E9E4F
+
+        /// 흰띠는 헤더 바탕(#F7F8F8) 위에서 링·카드를 순백으로 띄운다.
+        public let whiteRing = Color.primitive.bw.trueWhite
+        /// 사진 링의 띠 끝 칸 — 검은띠만 빨강
+        public let ringRankBar = Color.primitive.bw.black
+        public let blackRankBar = Color.primitive.red.r500
+        /// 그랄(띠 끝 칸에 감는 흰 줄)
+        public let stripe = Color.primitive.bw.trueWhite
+        /// 밝은 띠 위 글자·아이콘
+        public let onLight = Color.semantic.text.primary
+        /// 밝은 띠 위 무늬·링 테두리에 쓰는 먹색 — rgba(40,42,48)
+        public let lightInk = Color(hex: "#282A30")
+        /// 띠가 없을 때 사진 둘레 점선
+        public let noBeltRing = Color.primitive.coolGray.cg200
+
+        /// 최애 기술 카드 앞면(#495) — 띠 색을 옅게 푼 단색 바탕과 진한 띠 색 글자
+        public let styleCard = StyleCard()
+
+        public struct StyleCard {
+            /// 캐릭터가 같은 띠 색을 매고 있어, 바탕은 띠 색보다 훨씬 밝게 두어야 묻히지 않는다.
+            /// 흰띠는 흰 캐릭터가 뜨게 은색 쪽으로, 검정띠는 밝은 회색으로 잡는다.
+            /// `text`는 `title`에 바탕을 20% 섞은 색(설명 · 분류). 흰띠만 그러면 대비가 4.5:1에 못 미쳐 10%만 섞는다.
+            public let white = Tone(background: "#E3E7EC", title: "#4B535E", text: "#5A626C")
+            public let blue = Tone(background: "#D3EBFF", title: "#00396F", text: "#2A5D8C")
+            public let purple = Tone(background: "#F3E0FF", title: "#4A1866", text: "#6C4085")
+            public let brown = Tone(background: "#F1E1D6", title: "#3F2011", text: "#634738")
+            public let black = Tone(background: "#D6D6D6", title: "#111111", text: "#383838")
+
+            public struct Tone {
+                public let background: Color
+                public let title: Color
+                public let text: Color
+
+                init(background: String, title: String, text: String) {
+                    self.background = Color(hex: background)
+                    self.title = Color(hex: title)
+                    self.text = Color(hex: text)
+                }
+            }
+        }
+    }
+
     // MARK: - Belt Card
     public let beltCard = BeltCard()
     
@@ -481,6 +617,43 @@ public struct ComponentColors {
             public let bg = Color.semantic.transparent.transparent
             public let titleText = Color.semantic.text.secondary
             public let subText = Color.semantic.text.tertiary
+        }
+    }
+
+    // MARK: - Belt Select Button
+    public let beltSelectButton = BeltSelectButton()
+
+    public struct BeltSelectButton {
+        public let selected = Selected()
+        public let unselected = Unselected()
+        public let belt = Belt()
+
+        public struct Selected {
+            public let bg = Color.semantic.surface.primarySubtle
+            public let pressedBg = Color.semantic.surface.primarySubtlePressed
+            public let labelText = Color.semantic.interactive.primary
+        }
+
+        public struct Unselected {
+            public let bg = Color.semantic.surface.secondary
+            public let pressedBg = Color.semantic.surface.secondaryPressed
+            public let labelText = Color.semantic.text.primary
+        }
+
+        /// 띠 그림 색 — MY 헤더의 띠 색을 그대로 가져다 쓴다. 흰 띠만 바탕에 묻히지 않게 흰색 + 옅은 테두리로 그린다.
+        public struct Belt {
+            private let header = MyProfileHeader.Bg()
+            public let white = Color.primitive.bw.white
+            public let whiteEdge = Color.primitive.coolGray.cg200
+            public var blue: Color { header.blue }
+            public var purple: Color { header.purple }
+            public var brown: Color { header.brwon }
+            public var black: Color { header.black }
+            /// 단(그랄을 감는 자리) — 검은 띠만 빨강, 나머지는 검정
+            public var rankBar: Color { header.black }
+            public let blackRankBar = Color.primitive.red.r500
+            /// 그랄(단에 감는 흰 줄)
+            public let stripe = Color.primitive.bw.white
         }
     }
 

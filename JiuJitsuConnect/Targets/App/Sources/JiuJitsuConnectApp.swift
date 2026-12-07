@@ -5,7 +5,10 @@ import ComposableArchitecture
 import Presentation
 import GoogleSignIn
 import KakaoSDKAuth
+#if DEBUG || BETA
 import PulseUI
+import DesignSystem
+#endif
 
 @main
 struct JiuJitsuConnectApp: App {
@@ -14,12 +17,14 @@ struct JiuJitsuConnectApp: App {
     init() {
         AppConfigurator.configureExternalSDKs()
     }
-    
-    @State private var isPulsePresented = false
-    
+
+    // App 본문은 다시 계산될 수 있어, Store는 처음 그릴 때 한 번만 만들고 그 뒤로는 같은 것을 쓴다.
+    // 만드는 때(첫 본문)는 그대로 둔다 — Firebase 설정이 AppDelegate 뒤에 오는 순서를 바꾸지 않는다.
+    @MainActor private static var store: StoreOf<AppFeature>?
+
     var body: some Scene {
         WindowGroup {
-            AppView(store: createStore())
+            AppView(store: sharedStore())
                 .onOpenURL { url in
                     if AuthApi.isKakaoTalkLoginUrl(url) {
                         _ = AuthController.handleOpenUrl(url: url)
@@ -27,17 +32,18 @@ struct JiuJitsuConnectApp: App {
                         GIDSignIn.sharedInstance.handle(url)
                     }
                 }
-                .onShake {
-                    self.isPulsePresented  = true
-                }
-                .sheet(isPresented: $isPulsePresented) {
-                    NavigationView {
-                        ConsoleView()
-                    }
-                }
+                .modifier(PulseConsoleOnShakeModifier())
+                .modifier(DesignSystemCatalogOnLaunchModifier())
         }
     }
     
+    private func sharedStore() -> StoreOf<AppFeature> {
+        if let store = Self.store { return store }
+        let store = createStore()
+        Self.store = store
+        return store
+    }
+
     // Store 생성 함수
     private func createStore() -> StoreOf<AppFeature> {
         // 테스트 환경이 아닐 때만 Live 의존성 주입
@@ -49,11 +55,21 @@ struct JiuJitsuConnectApp: App {
                 reducer: { AppFeature() },
                 withDependencies: {
                     $0.firebaseClient = firebaseClient
+                    $0.analyticsClient = DependencyContainer.shared.configureAnalyticsClient()
                     $0.authClient = DependencyContainer.shared.configureAuthClient()
                     $0.userClient = DependencyContainer.shared.configureUserClient()
                     $0.communityClient = DependencyContainer.shared.configureCommunityClient()
+                    $0.competitionClient = DependencyContainer.shared.configureCompetitionClient()
+                    $0.beltPromptClient = DependencyContainer.shared.configureBeltPromptClient()
+                    $0.notificationPromptClient = DependencyContainer.shared.configureNotificationPromptClient()
+                    $0.guestBrowseClient = DependencyContainer.shared.configureGuestBrowseClient()
+                    $0.legacyHeaderPatternClient = DependencyContainer.shared.configureLegacyHeaderPatternClient()
                     $0.imageUploadClient = DependencyContainer.shared.configureImageUploadClient()
                     $0.imageClient = DependencyContainer.shared.configureImageClient()
+                    $0.authSessionEventClient = DependencyContainer.shared.configureAuthSessionEventClient()
+                    $0.noticeClient = DependencyContainer.shared.configureNoticeClient()
+                    $0.appVersionClient = DependencyContainer.shared.configureAppVersionClient()
+                    $0.pushNotificationClient = DependencyContainer.shared.configurePushNotificationClient()
                 }
             )
         } else {
@@ -68,7 +84,67 @@ struct JiuJitsuConnectApp: App {
 }
 
 // TODO: - Clean Architecture에 코드 위치 수정
-// MARK: - DEBUG 전용 HAND SHAKE LOG VIEW (수정된 최종 버전)
+// MARK: - Debug/Beta 전용 HAND SHAKE LOG VIEW
+// 네트워크 요청·응답 로그가 일반 사용자에게 노출되지 않도록 Release에서는 컴파일에서 제외한다.
+
+/// 흔들기로 Pulse 로그 콘솔을 띄운다. Release에서는 아무것도 하지 않는다.
+struct PulseConsoleOnShakeModifier: ViewModifier {
+    #if DEBUG || BETA
+    @State private var isPresented = false
+    @State private var isCatalogPresented = false
+
+    func body(content: Content) -> some View {
+        content
+            .onShake {
+                isPresented = true
+            }
+            .sheet(isPresented: $isPresented) {
+                NavigationView {
+                    ConsoleView()
+                        .toolbar {
+                            // 디자인 시스템 카탈로그로 가는 길. 로그 콘솔과 같은 Debug·Beta 전용 자리에 둔다.
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button("디자인 시스템") { isCatalogPresented = true }
+                            }
+                        }
+                }
+                .fullScreenCover(isPresented: $isCatalogPresented) {
+                    DesignSystemCatalogView(onClose: { isCatalogPresented = false })
+                }
+            }
+    }
+    #else
+    func body(content: Content) -> some View {
+        content
+    }
+    #endif
+}
+
+/// 실행 인자 `-DesignSystemCatalog <문서>` 로 켜면 카탈로그를 바로 띄운다(시뮬레이터 캡처용). Release 에서는 아무것도 하지 않는다.
+///
+/// 예: `xcrun simctl launch booted <bundle id> -DesignSystemCatalog button`
+struct DesignSystemCatalogOnLaunchModifier: ViewModifier {
+    #if DEBUG || BETA
+    // 빈 값으로 넘어오면 열지 않는다(-DesignSystemCatalog "").
+    @State private var isPresented = !(UserDefaults.standard.string(forKey: "DesignSystemCatalog") ?? "").isEmpty
+
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCover(isPresented: $isPresented) {
+                DesignSystemCatalogView(
+                    openingPage: UserDefaults.standard.string(forKey: "DesignSystemCatalog"),
+                    onClose: { isPresented = false }
+                )
+            }
+    }
+    #else
+    func body(content: Content) -> some View {
+        content
+    }
+    #endif
+}
+
+#if DEBUG || BETA
 // 쉐이크 이벤트를 SwiftUI로 전달하기 위한 Notification 이름 정의
 extension NSNotification.Name {
     static let deviceDidShake = NSNotification.Name("deviceDidShakeNotification")
@@ -144,3 +220,4 @@ extension View {
         .modifier(ShakeObserverModifier())
     }
 }
+#endif

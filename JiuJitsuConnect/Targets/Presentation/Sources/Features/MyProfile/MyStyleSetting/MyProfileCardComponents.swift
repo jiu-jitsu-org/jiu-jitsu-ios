@@ -9,53 +9,47 @@ import SwiftUI
 import DesignSystem
 import Domain
 
-// MARK: - BeltWeightCardView
+// MARK: - BeltCardView
 
-/// 벨트와 체급 정보 카드
+/// 벨트 카드
 ///
-/// 정보가 있을 때와 없을 때 두 가지 상태를 표시합니다.
-public struct BeltWeightCardView: View {
+/// 체급은 대회에서만 의미가 있어 이 카드에서 뺐고(#117), 프로필 체급은 더 받지 않는다(#188).
+/// 관장·사범 인증 뱃지는 커뮤니티 글처럼 닉네임 옆에 둔다(헤더).
+public struct BeltCardView: View {
     // MARK: - Properties
-    
+
     let beltRank: BeltRank?
     let beltStripe: BeltStripe?
-    let weightKg: Double?
-    let isWeightHidden: Bool
-    
+
+    // 비로그인 MY(#242)는 같은 빈 카드에서 로그인으로 보낸다.
+    var registerButtonTitle: String = "벨트 등록하기"
+    // 프로필을 받기 전(처음 불러오는 중) · 받지 못함(실패) — 새 회원의 빈 카드와 구분한다(#387).
+    var isLoading: Bool = false
+    var isFailed: Bool = false
     let onBeltTapped: () -> Void
-    let onWeightClassTapped: () -> Void
-    let onWeightVisibilityToggleTapped: () -> Void
     let onRegisterTapped: () -> Void
-    
-    // MARK: - Metrics
+    var onRetryTapped: () -> Void = { }
 
-    private enum Metrics {
-        // 카드 외곽 padding과 filledContent 내부 padding 2곳에서 공유
-        static let horizontalPadding: CGFloat = 20
-    }
-
-    // MARK: - Computed Properties
-    
-    private var hasBeltInfo: Bool {
-        beltRank != nil
-    }
-    
-    private var hasWeightInfo: Bool {
-        weightKg != nil
-    }
-    
     // MARK: - Body
-    
+
     public var body: some View {
-        VStack(spacing: 24) {
-            if hasBeltInfo && hasWeightInfo {
-                filledContent
+        Group {
+            if isLoading {
+                loadingContent
+            } else if isFailed {
+                failedContent
+            } else if let beltRank {
+                // 흰 카드 왼쪽 타일에 작은 띠 그림(#320) — 띠 고르기 칩과 같은 BeltIcon.
+                BeltSection(
+                    beltRank: beltRank,
+                    beltStripe: beltStripe,
+                    onTapped: onBeltTapped
+                )
             } else {
                 emptyContent
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(minHeight: 128)
         .background(Color.component.beltCard.default.bg)
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .shadow(
@@ -64,80 +58,71 @@ public struct BeltWeightCardView: View {
             x: 0,
             y: 4
         )
-        .padding(.horizontal, Metrics.horizontalPadding)
+        .padding(.horizontal, 20)
     }
-    
-    // MARK: - Filled Content
-    
-    private var filledContent: some View {
-        HStack(spacing: 0) {
-            // 왼쪽: 벨트 섹션
-            BeltSection(
-                beltRank: beltRank,
-                beltStripe: beltStripe,
-                onTapped: onBeltTapped
-            )
-            .frame(maxWidth: .infinity)
-            
-            // 중앙: 구분선
-            Rectangle()
-                .fill(Color.primitive.coolGray.cg75)
-                .frame(width: 1, height: 36)
-                .padding(.vertical, 24)
-            
-            // 오른쪽: 체급 섹션
-            WeightSection(
-                weightKg: weightKg,
-                isHidden: isWeightHidden,
-                onTapped: onWeightClassTapped,
-                onVisibilityToggleTapped: onWeightVisibilityToggleTapped
-            )
-            .frame(maxWidth: .infinity)
+
+    // MARK: - Loading Content
+
+    /// 띠가 있는 카드(BeltSection)와 같은 자리 · 크기의 회색 자리 표시 — 응답 뒤 카드가 덜 흔들린다.
+    private var loadingContent: some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Color.semantic.surface.disabled)
+                .frame(width: 40, height: 40)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Capsule()
+                    .fill(Color.semantic.surface.disabled)
+                    .frame(width: 32, height: 12)
+                Capsule()
+                    .fill(Color.semantic.surface.disabled)
+                    .frame(width: 112, height: 18)
+            }
+
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 20)
-        .padding(.horizontal, Metrics.horizontalPadding)
+        .padding(.vertical, 24)
+        .padding(.horizontal, 20)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("프로필을 불러오는 중")
     }
-    
+
+    // MARK: - Failed Content
+
+    private var failedContent: some View {
+        VStack(spacing: 24) {
+            Text("프로필을 불러오지 못했어요")
+                .font(Font.pretendard.title3)
+                .foregroundStyle(Color.component.beltCard.default.text)
+                .padding(.top, 24)
+
+            Button {
+                onRetryTapped()
+            } label: {
+                AppButtonConfiguration(title: "다시 시도", size: .medium)
+            }
+            .appButtonStyle(.primary, size: .medium, height: 38)
+            .padding(.bottom, 24)
+        }
+    }
+
     // MARK: - Empty Content
     
     private var emptyContent: some View {
         VStack(spacing: 24) {
             VStack(spacing: 8) {
-                // 아이콘 영역
-                HStack(spacing: 5) {
-                    // 벨트 아이콘
-                    VStack {
-                        Assets.MyProfile.Icon.beltBlue.swiftUIImage
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 40, height: 40)
-                    }
+                // 벨트 아이콘
+                Assets.MyProfile.Icon.beltBlue.swiftUIImage
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 40, height: 40)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     .padding(.top, 13)
                     .rotationEffect(.degrees(-6.8))
-                    
-                    // 체급 아이콘
-                    VStack {
-                        HStack(alignment: .firstTextBaseline, spacing: 2) {
-                            Text("??")
-                                .font(Font.pretendard.title2)
-                                .foregroundStyle(Color.primitive.coolGray.cg700)
-                            
-                            Text("kg")
-                                .font(Font.pretendard.bodyS)
-                                .foregroundStyle(Color.primitive.coolGray.cg400)
-                        }
-                    }
-                    .frame(width: 55, height: 42)
-                    .background(Color.primitive.coolGray.cg25)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .padding(.top, 5)
-                    .rotationEffect(.degrees(10.49))
-                }
-                .frame(height: 56)
+                    .frame(height: 56)
                 
                 // 안내 텍스트
-                Text("벨트와 체급이 어떻게 되세요?")
+                Text("벨트가 어떻게 되세요?")
                     .font(Font.pretendard.title3)
                     .foregroundStyle(Color.component.beltCard.default.text)
             }
@@ -147,7 +132,7 @@ public struct BeltWeightCardView: View {
             Button {
                 onRegisterTapped()
             } label: {
-                AppButtonConfiguration(title: "벨트/체급 등록하기", size: .medium)
+                AppButtonConfiguration(title: registerButtonTitle, size: .medium)
             }
             .appButtonStyle(.primary, size: .medium, height: 38)
             .padding(.bottom, 24)
@@ -157,176 +142,72 @@ public struct BeltWeightCardView: View {
 
 // MARK: - BeltSection
 
-/// 벨트 정보 섹션
+/// 작은 띠 그림 + 벨트명. 남는 가로 영역까지 누르면 벨트 수정 시트가 열린다.
 private struct BeltSection: View {
-    let beltRank: BeltRank?
+    let beltRank: BeltRank
     let beltStripe: BeltStripe?
     let onTapped: () -> Void
 
     var body: some View {
-        VStack(alignment: .center, spacing: 8) {
-            Text("벨트")
-                .font(Font.pretendard.labelM)
-                .foregroundStyle(Color.component.beltCard.filled.labelText)
-                .frame(height: 14, alignment: .center)
+        HStack(spacing: 12) {
+            // 띠 그림은 띠 고르기 칩·휠과 같은 부품(DesignSystem BeltIcon)을 쓰고, 카드에선 그랄까지 그린다(#320).
+            BeltIcon.card(color: beltRank.selectButtonColor, stripes: beltStripe?.count ?? 0)
+                .frame(width: 40, height: 40)
+                .background(Color.semantic.surface.secondary)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
 
-            if let beltRank = beltRank {
-                // 벨트 아이콘
-                beltRank.beltIcon
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: 40, height: 40)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 2) {
+                Text("벨트")
+                    .font(Font.pretendard.labelM)
+                    .foregroundStyle(Color.component.beltCard.filled.labelText)
+                    .lineLimit(1)
 
-                // 벨트명 + 띠
-                if let beltStripe = beltStripe {
-                    HStack(alignment: .center, spacing: 5) {
-                        Text(beltRank.displayName)
-                            .font(Font.pretendard.bodyS)
-                            .foregroundStyle(Color.component.beltCard.filled.contentText)
-
-                        Text(beltStripe.displayName)
-                            .font(Font.pretendard.bodyS)
-                            .foregroundStyle(Color.component.beltCard.filled.contentText)
-                    }
-                    .frame(height: 18)
-                }
+                Text([beltRank.displayName, beltStripe?.displayName].compactMap { $0 }.joined(separator: " "))
+                    .font(Font.pretendard.title3)
+                    .foregroundStyle(Color.component.beltCard.filled.contentText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
+
+            Spacer(minLength: 0)
         }
+        .padding(.vertical, 24)
+        .padding(.horizontal, 20)
         .contentShape(Rectangle())
         .onTapGesture {
             onTapped()
         }
-    }
-}
-
-// MARK: - WeightSection
-
-/// 체급 정보 섹션
-private struct WeightSection: View {
-    let weightKg: Double?
-    let isHidden: Bool
-    let onTapped: () -> Void
-    let onVisibilityToggleTapped: () -> Void
-    
-    private enum Metrics {
-        static let weightHeight: CGFloat = 40
-        static let toggleButtonHeight: CGFloat = 22
-        static let toggleButtonPadding: CGFloat = 12
-        static let weightFontSize: CGFloat = 24
-        static let innerSpacing: CGFloat = 4
-    }
-
-    var body: some View {
-        VStack(alignment: .center, spacing: 8) {
-            Text("체급")
-                .font(Font.pretendard.labelM)
-                .foregroundStyle(Color.component.beltCard.filled.labelText)
-                .frame(height: 14, alignment: .center)
-            
-            if let weightKg = weightKg {
-                if isHidden {
-                    // 숨김 상태
-                    VStack(alignment: .center, spacing: Metrics.innerSpacing) {
-                        Text("숨김")
-                            .font(Font.pretendard.custom(weight: .medium, size: Metrics.weightFontSize))
-                            .foregroundStyle(Color.component.beltCard.filled.contentText)
-                            .frame(height: Metrics.weightHeight, alignment: .center)
-                        
-                        Button(action: onVisibilityToggleTapped) {
-                            AppButtonConfiguration(title: "보기", size: .small)
-                        }
-                        .appButtonStyle(.neutral, size: .small, height: Metrics.toggleButtonHeight, horizontalPadding: Metrics.toggleButtonPadding)
-                    }
-                } else {
-                    // 표시 상태
-                    VStack(spacing: Metrics.innerSpacing) {
-                        Text(String(format: "%.1fkg", weightKg))
-                            .font(Font.pretendard.custom(weight: .medium, size: Metrics.weightFontSize))
-                            .foregroundStyle(Color.component.beltCard.filled.contentText)
-                            .frame(height: Metrics.weightHeight, alignment: .center)
-                        
-                        Button(action: onVisibilityToggleTapped) {
-                            AppButtonConfiguration(title: "숨기기", size: .small)
-                        }
-                        .appButtonStyle(.neutral, size: .small, height: Metrics.toggleButtonHeight, horizontalPadding: Metrics.toggleButtonPadding)
-                    }
-                }
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            onTapped()
-        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 }
 
 // MARK: - Preview
 
-#Preview("BeltWeightCardView - 정보 있음") {
-    BeltWeightCardView(
+#Preview("BeltCardView - 정보 있음") {
+    BeltCardView(
         beltRank: .blue,
         beltStripe: .two,
-        weightKg: 75.0,
-        isWeightHidden: false,
         onBeltTapped: { },
-        onWeightClassTapped: { },
-        onWeightVisibilityToggleTapped: { },
         onRegisterTapped: { }
     )
     .background(Color.component.background.default)
 }
 
-#Preview("BeltWeightCardView - 정보 없음") {
-    BeltWeightCardView(
+#Preview("BeltCardView - 불러오는 중 · 실패") {
+    VStack(spacing: 20) {
+        BeltCardView(beltRank: nil, beltStripe: nil, isLoading: true, onBeltTapped: { }, onRegisterTapped: { })
+        BeltCardView(beltRank: nil, beltStripe: nil, isFailed: true, onBeltTapped: { }, onRegisterTapped: { })
+    }
+    .background(Color.component.background.default)
+}
+
+#Preview("BeltCardView - 정보 없음") {
+    BeltCardView(
         beltRank: nil,
         beltStripe: nil,
-        weightKg: nil,
-        isWeightHidden: false,
         onBeltTapped: { },
-        onWeightClassTapped: { },
-        onWeightVisibilityToggleTapped: { },
         onRegisterTapped: { }
     )
     .background(Color.component.background.default)
-}
-
-#Preview("BeltWeightCardView - 체급 숨김") {
-    BeltWeightCardView(
-        beltRank: .purple,
-        beltStripe: .four,
-        weightKg: 68.5,
-        isWeightHidden: true,
-        onBeltTapped: { },
-        onWeightClassTapped: { },
-        onWeightVisibilityToggleTapped: { },
-        onRegisterTapped: { }
-    )
-    .background(Color.component.background.default)
-}
-
-#Preview("BeltWeightCardView - 인터랙티브") {
-    struct InteractivePreview: View {
-        @State private var isWeightHidden = false
-        
-        var body: some View {
-            BeltWeightCardView(
-                beltRank: .black,
-                beltStripe: Optional.none,
-                weightKg: 82.3,
-                isWeightHidden: isWeightHidden,
-                onBeltTapped: { },
-                onWeightClassTapped: { },
-                onWeightVisibilityToggleTapped: {
-                    withAnimation {
-                        isWeightHidden.toggle()
-                    }
-                },
-                onRegisterTapped: { }
-            )
-            .background(Color.component.background.default)
-        }
-    }
-    
-    return InteractivePreview()
 }

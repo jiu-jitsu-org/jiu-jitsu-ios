@@ -3,8 +3,9 @@
 //  Presentation
 //
 //  OPEN_SUBVIEW로 열리는 게시글 상세 풀스크린 웹뷰.
-//  웹이 자체 헤더를 그리므로 네이티브 내비게이션 바를 숨겨 chromeless로 렌더한다.
-//  (탭바는 부모 AppTabView가 서브뷰 push 시 숨긴다.)
+//  웹이 자체 헤더(뒤로가기 포함)를 그리므로 네이티브 내비게이션 바를 숨겨 chromeless로 렌더한다.
+//  네이티브는 웹이 응답할 수 없는 로딩/에러 상태에서만 탈출용 뒤로가기를 띄운다(#37).
+//  (탭바는 root view의 safeAreaInset에만 붙어 있어 push된 이 화면은 하단까지 풀스크린이다.)
 //
 
 import SwiftUI
@@ -19,42 +20,99 @@ public struct CommunityDetailView: View {
         self.store = store
     }
 
+    // 탈출용 뒤로가기는 웹 헤더가 없는 로딩/에러 상태에서만 보인다.
+    private var showsBackButton: Bool {
+        store.isLoading || store.hasError
+    }
+
     public var body: some View {
-        // 외부 ZStack은 safe area를 존중 → 네이티브 뒤로가기를 상태바 아래에 둘 수 있다.
+        // 외부 ZStack은 safe area를 존중 → 오버레이 뒤로가기를 상태바 아래에 둘 수 있다.
         // (안쪽 웹뷰 레이어만 ignoresSafeArea로 edge-to-edge 확장)
         ZStack(alignment: .topLeading) {
             webViewLayer
+            // 로딩 중·오류 화면에만 얹는다. 정상 화면의 뒤로가기는 웹 헤더가 그리므로 여기서 겹쳐 그리면 버튼이 두 개가 된다.
+            // 로딩 덮개는 두지 않는다(#299) — 로딩 모습은 웹(스켈레톤)이 맡는다. 다만 웹 헤더의 뒤로가기는 첫 응답 전·
+            // 하이드레이션 전엔 없거나 눌리지 않아, 그때까지 빠져나갈 수 있게 이 버튼만 얹는다.
             backButton
                 .padding(.leading, 8)
-                // 웹 헤더(높이 44) 바 안에서 40pt 버튼을 세로 중앙 정렬: (44-40)/2
+                // 웹 앱바(높이 44)의 뒤로가기와 같은 자리에 둬 로딩 → 렌더 전환 시 버튼이
+                // 튀지 않게 한다. 계약이 아니라 시각적 연속성용이라 어긋나도 동작엔 영향 없다.
                 .padding(.top, 2)
+                .opacity(showsBackButton ? 1 : 0)
+                .allowsHitTesting(showsBackButton)
+                .accessibilityHidden(!showsBackButton)
         }
+        .onWebScreenVisibilityChange { store.send(.view(.visibilityChanged($0))) }
         // chromeless: 네이티브 내비게이션 바를 숨겨 웹 자체 헤더만 보이게 한다.
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
+        // 웹이 이탈 가드를 켠 동안(작성 중 등)만 스와이프 백을 막고, 막힌 스와이프는 웹 뒤로가기로 넘긴다(#115).
+        .background {
+            if store.blocksSwipeBack {
+                InteractivePopBlocker {
+                    store.send(.view(.swipeBackBlocked))
+                }
+            }
+        }
+        // 상세는 이미 풀스크린이라 확인 알럿·선택 시트를 로컬에서 그려도 화면 전체가 덮인다.
+        .webBridgeDialogs(
+            confirmDialog: store.pendingConfirmDialog,
+            selectSheet: store.pendingSelectSheet,
+            onConfirmButton: { store.send(.view(.confirmDialogButtonTapped($0))) },
+            onConfirmDismiss: { store.send(.view(.confirmDialogDismissed)) },
+            onSelectSubmit: { store.send(.view(.selectSheetSubmitted(value: $0, customText: $1))) },
+            onSelectDismiss: { store.send(.view(.selectSheetDismissed)) }
+        )
+        .sheet(isPresented: Binding(
+            get: { store.isPhotoPickerPresented },
+            set: { if !$0 { store.send(.view(.photoPickerDismissed)) } }
+        )) {
+            WebBridgePhotoPicker(
+                selectionLimit: store.pendingPhotoPick?.limit ?? 1,
+                onFinishPicking: { store.send(.view(.photoPickerFinished)) },
+                onPicked: { store.send(.view(.photosPicked($0))) }
+            )
+            .ignoresSafeArea()
+        }
     }
 
     private var webViewLayer: some View {
         ZStack {
             BridgeWebView(
+                source: .detail(store.url),
                 url: store.url,
                 loadToken: store.loadToken,
+                accessToken: store.accessToken,
                 outbox: store.outbox,
                 // 웹 헤더의 뒤로가기(CLOSE_SUBVIEW)로 닫으므로 좌우 스와이프 제스처는 끈다.
                 allowsBackForwardNavigationGestures: false,
-                // 상세는 스크롤/상태 보존을 위해 풀다운 리프레시를 끈다.
-                enablesPullToRefresh: false,
+                // 맨 위에서 당기면 피드와 같은 띠로 다시 불러온다(#432). 댓글을 쓰는 중(키보드 ↑)엔 막히고,
+                // 다시 불러오면 쓰던 글이 날아가는 글쓰기·수정 화면엔 붙이지 않는다.
+                enablesPullToRefresh: !CommunityDetailFeature.State.isWriteOrEditScreen(store.url),
                 // 키보드가 문서를 밀어올려 고정 헤더가 화면 밖으로 나가는 것을 막는다.
                 locksDocumentScroll: true,
+                // 웹 헤더가 상태바 자리까지 칠한다 — 위쪽 안전 영역을 처음부터 웹에 알린다.
+                coversStatusBar: true,
+                // 글쓰기·수정은 서브뷰로만 열리므로 사진 선택은 상세 웹뷰만 처리한다.
+                // 대회 탭에 쌓인 화면은 대회 상세 신호도 알린다(#250).
+                capabilities: store.capabilities,
+                entryOrigin: store.entryOrigin,
+                isActive: !store.isClosing,
                 onLoadingStarted: { store.send(.internal(.loadingStarted)) },
                 onLoadingFinished: { store.send(.internal(.loadingFinished)) },
-                onLoadingFailed: { store.send(.internal(.loadingFailed)) },
+                onLoadingFailed: { store.send(.internal(.loadingFailed($0))) },
+                onScreenLoadMeasured: { store.send(.internal(.screenLoadMeasured($0))) },
+                onLoadingCommitted: { store.send(.internal(.loadingCommitted)) },
+                onWebProcessTerminated: { store.send(.internal(.webProcessTerminated)) },
+                onKeyboardVisibilityChanged: { store.send(.internal(.keyboardVisibilityChanged($0))) },
                 onBridgeMessage: { store.send(.internal(.bridgeMessageReceived($0))) },
                 onOutboundDelivered: { store.send(.internal(.outboundDelivered(id: $0))) }
             )
 
-            if store.isLoading {
-                loadingOverlay
+            // 덮개 없이(#299) 첫 응답 전엔 웹이 아무것도 못 그려 빈 흰 화면만 보이므로, 그동안만 스피너를 얹는다.
+            // 첫 응답부터는 웹 스켈레톤이 이어받으므로 옅어지지 않고 바로 걷는다.
+            if store.isAwaitingFirstResponse && !store.hasError {
+                WebFirstResponseSpinner()
             }
 
             if store.hasError {
@@ -76,8 +134,8 @@ public struct CommunityDetailView: View {
         .ignoresSafeArea([.container, .keyboard], edges: [.top, .bottom])
     }
 
-    // 공통 네이티브 뒤로가기 — 웹이 헤더에서 뺀 좌측 자리에 항상 노출되어, 웹 헤더가 못 떠도
-    // (로딩/에러) 빠져나갈 수 있게 한다. 아이콘 24x24 / 터치영역 40x40 / 좌측 여백 8.
+    // 탈출용 뒤로가기 — 웹 헤더가 못 뜬 상태(로딩/에러)에서도 빠져나갈 수 있게 한다.
+    // 스펙은 웹 앱바 뒤로가기와 동일: 아이콘 24x24 / 터치영역 40x40 / 좌측 여백 8.
     private var backButton: some View {
         Button {
             store.send(.view(.backTapped))
@@ -91,27 +149,30 @@ public struct CommunityDetailView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-
-    private var loadingOverlay: some View {
-        ProgressView()
-            .controlSize(.large)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.component.background.default)
+        .accessibilityLabel("뒤로 가기")
     }
 
     private var errorOverlay: some View {
         VStack(spacing: 13) {
-            Text("잠시 문제가 생겼어요")
-                .font(.pretendard.bodyM)
-                .foregroundStyle(Color.component.errorState.default.titleText)
-            Button {
-                store.send(.view(.retryTapped))
-            } label: {
-                AppButtonConfiguration(title: "재시도", size: .medium)
+            VStack(spacing: 4) {
+                Text(store.connectionRetry.errorTitle)
+                    .font(.pretendard.bodyM)
+                    .foregroundStyle(Color.component.errorState.default.titleText)
+                if store.hasLostDraft {
+                    Text("쓰던 글은 사라졌어요")
+                        .font(.pretendard.bodyS)
+                        .foregroundStyle(Color.component.errorState.default.descriptionText)
+                }
             }
-            .appButtonStyle(.neutral, size: .medium)
-            .frame(height: 38)
+            if !store.hidesRetry {
+                Button {
+                    store.send(.view(.retryTapped))
+                } label: {
+                    AppButtonConfiguration(title: "다시 시도", size: .medium)
+                }
+                .appButtonStyle(.neutral, size: .medium)
+                .frame(height: 38)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.component.background.default)

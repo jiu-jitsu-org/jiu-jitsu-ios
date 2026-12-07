@@ -45,7 +45,6 @@ public protocol StyleSelectable: Identifiable, Equatable, Sendable {
     var cardDescription: String { get }        // 카드에 들어갈 약 3줄의 설명
     var backgroundImage: ImageAsset { get }    // 카드 백그라운드 이미지 (SwiftGen)
     var iconImage: ImageAsset { get }          // 카드에 들어갈 아이콘 (SwiftGen)
-    var smallCardColorHex: String { get }      // 작은 카드 배경색 (16진수)
 }
 
 // MARK: - Domain Extension: PositionType + UI
@@ -85,7 +84,7 @@ extension PositionType: StyleSelectable {
     public var cardDescription: String {
         switch self {
         case .top:
-            return "이 매트 위에서 '선다'는 건 없어.\n'아직 넘어지지 않았다'만 있을 뿐.\n그리고 그 시간은, 이제 끝났어."
+            return "이미 끝났어. 넌 내 아래 있고,\n난 네 위에 있어. 여기서 버티는 건 용기가 아닌 그냥 시간 낭비일 뿐."
         case .guard:
             return "이 매트 위에서 '선다'는 건 없어.\n'아직 넘어지지 않았다'만 있을 뿐.\n그리고 그 시간은, 이제 끝났어."
         }
@@ -111,15 +110,6 @@ extension PositionType: StyleSelectable {
         }
     }
     
-    /// 작은 카드 배경색
-    public var smallCardColorHex: String {
-        switch self {
-        case .top:
-            return "#341F1A"
-        case .guard:
-            return "#355530"
-        }
-    }
 }
 
 // MARK: - Domain Extension: SubmissionType + UI
@@ -169,7 +159,7 @@ extension SubmissionType: StyleSelectable {
         case .chokes:
             return "내 몸은 아나콘다, 넌 그냥 먹잇감.\n탭이 늦으면, 네 뼈가 먼저 비명을 지를 거다."
         case .legLocks:
-            return "네가 아무리 발버둥 쳐도 소용없어. 네 하체는 이제 완벽하게\n내 통제하에 들어왔으니까."
+            return "네가 아무리 발버둥 쳐도 소용없어.\n네 하체는 이제 완벽하게\n내 통제하에 들어왔으니까."
         }
     }
     
@@ -197,17 +187,6 @@ extension SubmissionType: StyleSelectable {
         }
     }
     
-    /// 작은 카드 배경색
-    public var smallCardColorHex: String {
-        switch self {
-        case .armLocks:
-            return "#0A6B59"
-        case .chokes:
-            return "#8A64F9"
-        case .legLocks:
-            return "#156A7E"
-        }
-    }
 }
 
 // MARK: - Domain Extension: TechniqueType + UI
@@ -259,11 +238,11 @@ extension TechniqueType: StyleSelectable {
     public var cardDescription: String {
         switch self {
         case .takedowns:
-            return "이 매트 위에서 '선다'는 건 없어.\n'아직 넘어지지 않았다'만 있을 뿐.\n그리고 그 시간은, 이제 끝났어."
+            return "서 있을 수 있을 때 실컷 즐겨 둬.\n네 발이 바닥에서 떨어지는 순간,\n다음에 닿는 건 네 등이니까."
         case .sweeps:
             return "지금 네가 보는 천장, 곧 네 등이 마주할 매트가 될 거다. 세상이 뒤집히는 기분을 즐겨보라고."
         case .escapes:
-            return "계속 그렇게 힘을 낭비해. 네가 헛된 그림자에 매달려 있을 때,\n난 이미 사라지고 없을 걸?"
+            return "계속 그렇게 힘을 낭비해. 네가 헛된 그림자에 매달려 있을 때,\n난 이미 사라지고 없을걸?"
         case .guardPasses:
             return "계속 막아봐.\n네 다리는 고작 두 개뿐이지만,\n내가 뚫을 패스는 무한하거든."
         }
@@ -297,19 +276,6 @@ extension TechniqueType: StyleSelectable {
         }
     }
     
-    /// 작은 카드 배경색
-    public var smallCardColorHex: String {
-        switch self {
-        case .takedowns:
-            return "#009DAE"
-        case .sweeps:
-            return "#F769C4"
-        case .escapes:
-            return "#F07613"
-        case .guardPasses:
-            return "#4F535B"
-        }
-    }
 }
 
 // MARK: - Feature
@@ -317,6 +283,8 @@ extension TechniqueType: StyleSelectable {
 @Reducer
 public struct MyStyleSettingFeature: Sendable {
     public init() {}
+
+    private enum CancelID { case toast }
     
     /// 화면 진입 모드
     /// - register: 최초 등록 플로우 (포지션 → 기술 → 서브미션 순차 진행)
@@ -326,18 +294,6 @@ public struct MyStyleSettingFeature: Sendable {
         case edit
     }
     
-    public enum SelectionTab: String, CaseIterable, Equatable, Sendable {
-        case best
-        case favorite
-        
-        public var displayName: String {
-            switch self {
-            case .best: return "특기"
-            case .favorite: return "최애"
-            }
-        }
-    }
-    
     @ObservableState
     public struct State: Equatable, Sendable {
         // 진입 모드 (register: 순차 등록 플로우, edit: 개별 수정)
@@ -345,9 +301,18 @@ public struct MyStyleSettingFeature: Sendable {
         
         // 설정 타입 (포지션/서브미션/기술)
         var settingType: MyStyleSettingType
+
+        // 내 띠 — 큰 카드 앞면 캐릭터의 띠. 없으면 nil.
+        var beltRank: BeltRank?
+
+        // 부모(MY)가 저장 중. 끝날 때까지 '완료' · 뒤로가기 · 나중에 하기 버튼을 막는다(#155). 스와이프 백은 허용.
+        var isSaving = false
+
+        // 이 화면은 MY 위에 push돼 MY 토스트가 가려지므로 저장 실패는 여기서 띄운다(#156).
+        var toast: ToastState?
         
-        // 탭 선택 (특기/최애)
-        var selectedTab: SelectionTab = .best
+        // 특기(best*)는 화면에서 고르지 않는다(#118). 저장할 때 키가 빠지면 서버의 기존 특기가
+        // 지워질 수 있어, 받은 값을 그대로 들고 있다가 다시 보낸다.
         
         // 포지션 선택
         var selectedBestPosition: PositionType?
@@ -364,7 +329,7 @@ public struct MyStyleSettingFeature: Sendable {
         public init(
             settingType: MyStyleSettingType,
             mode: Mode = .register,
-            initialTab: SelectionTab = .best,
+            beltRank: BeltRank? = nil,
             bestPosition: PositionType? = nil,
             favoritePosition: PositionType? = nil,
             bestSubmission: SubmissionType? = nil,
@@ -374,7 +339,7 @@ public struct MyStyleSettingFeature: Sendable {
         ) {
             self.mode = mode
             self.settingType = settingType
-            self.selectedTab = initialTab
+            self.beltRank = beltRank
             self.selectedBestPosition = bestPosition
             self.selectedFavoritePosition = favoritePosition
             self.selectedBestSubmission = bestSubmission
@@ -383,7 +348,7 @@ public struct MyStyleSettingFeature: Sendable {
             self.selectedFavoriteTechnique = favoriteTechnique
         }
         
-        // 현재 타입의 모든 스타일 목록 (특기/최애 탭 모두 동일)
+        // 현재 타입의 모든 스타일 목록
         var availableStyles: [any StyleSelectable] {
             switch settingType {
             case .position:
@@ -413,14 +378,6 @@ public struct MyStyleSettingFeature: Sendable {
             }
         }
         
-        // 현재 탭에서 선택된 스타일
-        var currentSelectedStyle: (any StyleSelectable)? {
-            switch selectedTab {
-            case .best: return selectedBestStyle
-            case .favorite: return selectedFavoriteStyle
-            }
-        }
-        
         // 완료 버튼 활성화 조건
         // "없음"도 유효한 선택이므로 항상 활성화
         var canComplete: Bool {
@@ -432,127 +389,106 @@ public struct MyStyleSettingFeature: Sendable {
         case view(ViewAction)
         case `internal`(InternalAction)
         case delegate(DelegateAction)
+        /// 부모(MY)의 저장이 실패했다. 고른 값은 그대로 두고 다시 '완료'할 수 있게 한다(#156).
+        case saveFailed
         
         public enum ViewAction: Sendable {
-            case tabSelected(SelectionTab)
             case styleCardTapped(any StyleSelectable)
+            /// 아래 줄 '없음' — 고른 것을 푼다
+            case noneCardTapped
+            case toastSwiped
             case completeButtonTapped
             case backButtonTapped
             case resetButtonTapped
         }
         
         public enum InternalAction: Sendable {
-            case switchToFavoriteTab  // 특기 완료 후 최애 탭으로 전환
+            case toastDismissed
         }
-        
+
         public enum DelegateAction: Sendable {
-            /// 특기/최애를 한 번에 저장 요청
+            /// 최애 저장 요청 (특기는 받은 값 그대로 함께 보낸다)
             /// - register 모드: 다음 스타일 단계로 진행
             /// - edit 모드: 화면 닫기
             case didConfirmStyle(type: MyStyleSettingType, best: String?, favorite: String?)
+            /// 등록 흐름 2 · 3단계의 뒤로가기 — 흐름을 닫지 않고 앞 단계로 돌아간다(QA A6-8)
+            case previousStep(from: MyStyleSettingType)
             case cancel
         }
     }
     
+    @Dependency(\.continuousClock) var clock
+
     public var body: some ReducerOf<Self> {
         Reduce { state, action in
             switch action {
-            case let .view(.tabSelected(tab)):
-                state.selectedTab = tab
-                return .none
-                
             case let .view(.styleCardTapped(style)):
-                // 현재 탭에 따라 적절한 저장소에 저장
+                // 고른 카드를 다시 눌러도 풀지 않는다 — 연타에 고른 것이 풀려 '없음'으로 저장되지 않게. 풀기는 '없음' 카드로만(QA A6-5).
+                // 저장 중엔 고른 것을 바꾸지 않는다 — 응답이 오면 화면이 닫히거나 넘어가 바꾼 값이 저장되지 않은 채 사라진다.
+                guard !state.isSaving else { return .none }
                 switch state.settingType {
                 case .position:
-                    if let positionStyle = style as? PositionType {
-                        switch state.selectedTab {
-                        case .best:
-                            // 특기 선택/해제
-                            if state.selectedBestPosition == positionStyle {
-                                state.selectedBestPosition = nil
-                            } else {
-                                state.selectedBestPosition = positionStyle
-                            }
-                        case .favorite:
-                            // 최애 선택/해제
-                            if state.selectedFavoritePosition == positionStyle {
-                                state.selectedFavoritePosition = nil
-                            } else {
-                                state.selectedFavoritePosition = positionStyle
-                            }
-                        }
-                    }
-                    
+                    guard let position = style as? PositionType else { return .none }
+                    state.selectedFavoritePosition = position
                 case .submission:
-                    if let submissionStyle = style as? SubmissionType {
-                        switch state.selectedTab {
-                        case .best:
-                            if state.selectedBestSubmission == submissionStyle {
-                                state.selectedBestSubmission = nil
-                            } else {
-                                state.selectedBestSubmission = submissionStyle
-                            }
-                        case .favorite:
-                            if state.selectedFavoriteSubmission == submissionStyle {
-                                state.selectedFavoriteSubmission = nil
-                            } else {
-                                state.selectedFavoriteSubmission = submissionStyle
-                            }
-                        }
-                    }
-                    
+                    guard let submission = style as? SubmissionType else { return .none }
+                    state.selectedFavoriteSubmission = submission
                 case .technique:
-                    if let techniqueStyle = style as? TechniqueType {
-                        switch state.selectedTab {
-                        case .best:
-                            if state.selectedBestTechnique == techniqueStyle {
-                                state.selectedBestTechnique = nil
-                            } else {
-                                state.selectedBestTechnique = techniqueStyle
-                            }
-                        case .favorite:
-                            if state.selectedFavoriteTechnique == techniqueStyle {
-                                state.selectedFavoriteTechnique = nil
-                            } else {
-                                state.selectedFavoriteTechnique = techniqueStyle
-                            }
-                        }
-                    }
+                    guard let technique = style as? TechniqueType else { return .none }
+                    state.selectedFavoriteTechnique = technique
+                }
+                return .none
+
+            case .view(.noneCardTapped):
+                guard !state.isSaving else { return .none }
+                switch state.settingType {
+                case .position: state.selectedFavoritePosition = nil
+                case .submission: state.selectedFavoriteSubmission = nil
+                case .technique: state.selectedFavoriteTechnique = nil
                 }
                 return .none
                 
             case .view(.completeButtonTapped):
-                guard state.canComplete else { return .none }
+                guard state.canComplete, !state.isSaving else { return .none }
 
-                // 특기 탭이면서 최애가 아직 설정되지 않았으면 저장 없이 최애 탭으로 전환
-                // (mode와 무관 — 최애 입력을 먼저 유도)
-                if state.selectedTab == .best, state.selectedFavoriteStyle == nil {
-                    return .send(.internal(.switchToFavoriteTab))
-                }
-
-                // 그 외 → 특기/최애를 한 번에 저장
-                // (register 모드면 부모가 다음 스타일 단계로, edit 모드면 화면을 닫음)
+                // register 모드면 부모가 다음 스타일 단계로, edit 모드면 화면을 닫음
                 let bestKey = state.selectedBestStyle?.rawValue
                 let favoriteKey = state.selectedFavoriteStyle?.rawValue
-                return .send(.delegate(.didConfirmStyle(
+                // 다시 시도하는 동안 앞 실패 안내가 남아 또 실패한 것처럼 보이지 않게 거둔다.
+                state.toast = nil
+                return .merge(.cancel(id: CancelID.toast), .send(.delegate(.didConfirmStyle(
                     type: state.settingType,
                     best: bestKey,
                     favorite: favoriteKey
-                )))
-                
-            case .internal(.switchToFavoriteTab):
-                // 최애 탭으로 전환
-                state.selectedTab = .favorite
-                return .none
+                ))))
                 
             case .view(.backButtonTapped):
+                guard !state.isSaving else { return .none }
+                // 등록 흐름 2 · 3단계의 뒤로 화살표는 앞 단계로 간다. 흐름 전체를 닫는 건 '나중에'(QA A6-8).
+                if state.mode == .register, state.settingType != .position {
+                    return .send(.delegate(.previousStep(from: state.settingType)))
+                }
                 return .send(.delegate(.cancel))
                 
             case .view(.resetButtonTapped):
+                guard !state.isSaving else { return .none }
                 return .send(.delegate(.cancel))
                 
-            case .delegate, .internal:
+            case .saveFailed:
+                state.isSaving = false
+                let toast = ToastState(message: "저장하지 못했어요. 다시 시도해 주세요", status: .error)
+                state.toast = toast
+                return .run { [clock] send in
+                    try await clock.sleep(for: toast.duration)
+                    await send(.internal(.toastDismissed))
+                }
+                .cancellable(id: CancelID.toast, cancelInFlight: true)
+
+            case .view(.toastSwiped), .internal(.toastDismissed):
+                state.toast = nil
+                return .cancel(id: CancelID.toast)
+
+            case .delegate:
                 return .none
             }
         }

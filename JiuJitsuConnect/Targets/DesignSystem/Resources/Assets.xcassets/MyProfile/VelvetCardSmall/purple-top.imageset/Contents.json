@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "purple-top.jpg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

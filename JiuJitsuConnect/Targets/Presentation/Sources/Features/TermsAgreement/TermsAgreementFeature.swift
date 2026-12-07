@@ -22,8 +22,8 @@ public struct TermsAgreementFeature: Sendable {
         static let marketingConsent = makeURL(path: "/policies/marketing-consent")
 
         private static func makeURL(path: String) -> URL? {
+            let baseString = WebEnvironment.webURLString
             guard
-                let baseString = Bundle.main.object(forInfoDictionaryKey: "WEB_URL") as? String,
                 !baseString.isEmpty,
                 let base = URL(string: baseString)
             else {
@@ -37,6 +37,8 @@ public struct TermsAgreementFeature: Sendable {
     @ObservableState
     public struct State: Equatable, Sendable {
         var rows: IdentifiedArrayOf<TermsAgreementRowFeature.State>
+        /// 이 기기에서 최근 로그인한 수단이 지금 가입하려는 수단과 다를 때 그 수단(#380). 안내 문구가 이 수단을 짚는다.
+        var recentOtherProvider: SNSProvider?
 
         @Presents var termsWebCover: TermsWebViewFeature.State?
 
@@ -57,11 +59,12 @@ public struct TermsAgreementFeature: Sendable {
         private static let fixedTerms: [TermItem] = [
             .init(title: "서비스 이용약관 동의",   type: .required, contentURL: TermsURL.serviceTerms),
             .init(title: "개인정보 처리방침 동의",  type: .required, contentURL: TermsURL.privacyPolicy),
-            .init(title: "만 14세 이상입니다.",     type: .required),
+            .init(title: "만 14세 이상이에요",      type: .required),
             .init(title: "마케팅 정보 수신",         type: .optional, contentURL: TermsURL.marketingConsent)
         ]
 
-        public init() {
+        public init(recentOtherProvider: SNSProvider? = nil) {
+            self.recentOtherProvider = recentOtherProvider
             self.rows = .init(
                 uniqueElements: Self.fixedTerms.map { TermsAgreementRowFeature.State(term: $0) }
             )
@@ -93,13 +96,11 @@ public struct TermsAgreementFeature: Sendable {
 
                 } else {
                     Log.trace("모두 동의하기 실행", category: .view, level: .debug)
+                    // 정책: 전체 동의는 모든 항목 체크만 하고, 선택 항목을 해제할 수 있도록 화면에 머무름
                     state.rows.ids.forEach { id in
                         state.rows[id: id]?.isChecked = true
                     }
-
-                    // [정책 확인 필요] '모두 동의' 버튼 클릭 시 바로 다음 화면으로 넘어가는 것이 기획 의도라면 아래 코드 유지.
-                    // 만약 체크만 하고 유저가 다시 '다음'을 눌러야 한다면 return .none으로 변경해야 함.
-                    return .send(.delegate(.didFinishAgreement(isMarketingAgreed: true)))
+                    return .none
                 }
 
             case .rows(.element(id: let id, action: .seeDetailsTapped)):

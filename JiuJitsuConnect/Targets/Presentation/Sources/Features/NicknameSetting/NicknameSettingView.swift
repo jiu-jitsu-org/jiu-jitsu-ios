@@ -2,15 +2,9 @@ import SwiftUI
 import ComposableArchitecture
 import DesignSystem
 
-private enum Style {
-    static let headerHeight: CGFloat = 60
-    static let horizontalPadding: CGFloat = 16
-}
-
 public struct NicknameSettingView: View {
 
     @Bindable var store: StoreOf<NicknameSettingFeature>
-    @FocusState private var isKeyboardVisible: Bool
 
     public init(store: StoreOf<NicknameSettingFeature>) {
         self.store = store
@@ -18,10 +12,8 @@ public struct NicknameSettingView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            // 수정 모드에서만 헤더(뒤로가기)를 노출한다. 최초 닉네임 설정에는 미노출.
-            if store.mode == .edit {
-                headerView
-            }
+            // 가입 중에도 뒤로가기를 둔다 — 없으면 닉네임을 정하거나 앱을 꺼야만 나갈 수 있다(#368).
+            headerView
             titleSection
             textFieldSection
             Spacer()
@@ -33,10 +25,29 @@ public struct NicknameSettingView: View {
         .onTapGesture {
             store.send(.view(.viewTapped))
         }
-        .bind($store.isKeyboardVisible, to: $isKeyboardVisible)
         .alert($store.scope(state: \.alert, action: \.alert))
+        .appAlert(
+            isPresented: Binding(
+                get: { store.isQuitSignupAlertPresented },
+                set: { if !$0 { store.send(.view(.quitSignupAlertDismissed)) } }
+            ),
+            configuration: AppAlertConfiguration(
+                title: "가입을 그만둘까요?",
+                message: "지금 그만두면 처음부터 다시 가입해야 해요.",
+                // 계속하기를 강조한다 — 그만두면 약관부터 다시 해야 한다.
+                primaryButton: .init(title: "계속하기", style: .primary, action: { store.send(.view(.quitSignupAlertDismissed)) }),
+                secondaryButton: .init(title: "그만두기", style: .neutral, action: { store.send(.view(.quitSignupConfirmed)) })
+            )
+        )
         .navigationBarBackButtonHidden(true)
         .navigationBarHidden(true)
+        // 가입 중엔 스와이프로 바로 나가지 않게 막고 뒤로가기와 같이 '그만둘까요?'를 묻는다(#368).
+        // 바를 숨겨도 앱 전역 확장이 스와이프를 다시 켜 둔다(UINavigationController+SwipeBack). 수정 모드는 지금처럼 스와이프로 나간다.
+        .background {
+            if store.mode == .initial {
+                InteractivePopBlocker(onBlocked: { store.send(.view(.backButtonTapped)) })
+            }
+        }
     }
 }
 
@@ -44,43 +55,14 @@ public struct NicknameSettingView: View {
 private extension NicknameSettingView {
 
     var headerView: some View {
-        HStack {
-            Button(action: { store.send(.view(.backButtonTapped)) }) {
-                ZStack {
-                    // 라운드 배경
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(Color.primitive.blue.b50)
-
-                    // 화살표 아이콘
-                    Assets.Common.Icon.arrowLeft.swiftUIImage
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 24, height: 24)
-                        .foregroundStyle(Color.primitive.blue.b500p)
-                }
-                .frame(width: 36, height: 36)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            Spacer()
-
-            Text(store.mode.headerTitle)
-                .font(Font.pretendard.title3)
-                .foregroundStyle(Color.component.header.text)
-
-            Spacer()
-
-            Rectangle()
-                .fill(.clear)
-                .frame(width: 32, height: 32)
-        }
-        .padding(.horizontal, Style.horizontalPadding)
-        .frame(height: Style.headerHeight)
+        TopHeader(
+            title: store.mode.headerTitle,
+            onBack: { store.send(.view(.backButtonTapped)) }
+        )
     }
 
     var titleSection: some View {
-        Text(store.validationState.message)
+        Text(store.validationState.message(in: store.mode))
             .font(Font.pretendard.display1)
             .foregroundStyle(store.validationState.messageColor)
             .frame(maxWidth: .infinity, alignment: .center)
@@ -94,48 +76,40 @@ private extension NicknameSettingView {
     
     var textFieldSection: some View {
         ZStack {
-            // MARK: - 보여주기용 뷰 (Display View)
-            
             // 정책 1: 초기 상태에서 플레이스홀더를 보여줍니다.
             if !store.isTextFieldActive {
-                Text("닉네임을 입력해주세요")
+                Text("닉네임을 입력해 주세요")
                     .font(Font.pretendard.display1)
                     .foregroundStyle(Color.gray.opacity(0.5))
                     .allowsHitTesting(false)
-            } else {
-                // 정책 2 & 3: 사용자가 입력을 시작한 후
-                // 실제 텍스트를 보여주거나,
-                // 텍스트가 비어있으면 커스텀 커서를 보여줍니다.
-                Text(store.nickname)
-                    .font(Font.pretendard.display1)
-                    .foregroundStyle(store.validationState.textColor)
-                
-                // 정책 3: 입력 필드가 비어있고, 사용자가 입력을 시작한 상태라면
-                // 키보드 상태와 관계없이 커스텀 커서를 보여줍니다.
-                if store.nickname.isEmpty {
-                    BlinkingCursorView()
-                        .allowsHitTesting(false)
-                }
+            } else if store.nickname.isEmpty {
+                // 정책 3: 입력을 시작했지만 비어있으면 키보드 상태와 관계없이 커스텀 커서를 보여줍니다.
+                // (가운데 정렬 TextField는 빈 상태에서 네이티브 커서가 보이지 않음)
+                BlinkingCursorView()
+                    .allowsHitTesting(false)
             }
             
-            // MARK: - 입력용 뷰 (Input View)
-            // 실제 키보드 입력을 처리하는 보이지 않는 TextField입니다.
-            TextField("", text: $store.nickname)
-                .font(Font.pretendard.display1)
-                .focused($isKeyboardVisible)
-                .multilineTextAlignment(.center)
+            // 표시와 입력을 하나의 줄바꿈 필드가 담당합니다.
+            // 표시용 Text(줄바꿈)와 입력용 단일 라인 TextField(가로 스크롤)를 겹치면
+            // 2줄 이상일 때 caret이 실제 텍스트 끝이 아닌 오른쪽 가운데에 고정되므로 분리하지 않습니다.
+            // Return은 개행 없이 확인 버튼과 동일하게 처리합니다.
+            MultilineTextField(
+                text: $store.nickname,
+                isFocused: $store.isKeyboardVisible,
+                font: UIFont.pretendard.display1,
+                textColor: store.validationState.textColor,
                 // 정책 1: 초기 상태에서는 네이티브 커서를 숨깁니다.
                 // 정책 2: 입력 시작 후에는 네이티브 커서를 보여줍니다.
-                .tint(store.isTextFieldActive ? Color.component.textfieldDisplay.focus.text : .clear)
-                // 입력 처리를 위해 항상 투명하게 유지합니다.
-                .foregroundStyle(.clear)
+                tintColor: store.isTextFieldActive ? Color.component.textfieldDisplay.focus.text : .clear,
+                onSubmit: { store.send(.view(.doneButtonTapped)) }
+            )
         }
         .padding(.horizontal, 30)
     }
     
     var ctaButtonSection: some View {
         CTAButton(
-            title: "확인",
+            title: store.mode.ctaTitle,
             type: .blue,
             style: .keypad,
             height: 56,
@@ -156,8 +130,11 @@ private struct BlinkingCursorView: View {
             .fill(Color.component.textfieldDisplay.focus.text)
             .frame(width: 2, height: 36)
             .opacity(isVisible ? 1 : 0)
-            .onAppear {
-                Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+            // 반복 Timer는 커서가 사라져도 멈추지 않고 나타날 때마다 쌓인다 — 화면 수명에 묶인 task로 깜빡인다.
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    guard !Task.isCancelled else { return }
                     withAnimation(.easeInOut(duration: 0.1)) {
                         isVisible.toggle()
                     }

@@ -20,11 +20,11 @@
 | Swift / Xcode | **6.0** / upToNextMajor("26.0") |
 | 기술 스택 | SwiftUI + TCA(ComposableArchitecture) 1.22.2+ |
 | 패키지 관리 | SPM (Tuist `Tuist/Package.swift`) |
-| 빌드 시스템 | **Tuist 4.46.1** (mise로 핀) |
+| 빌드 시스템 | **Tuist** 4.203.3 — `mise.toml` 핀. 로컬 · Xcode Cloud 모두 이 버전 (§10.5) |
 | 경고 정책 | Warnings as Errors (Swift / GCC 모두 ON) |
 
 **주요 외부 의존성:** `swift-composable-architecture` 1.22.2+, `firebase-ios-sdk` 12.12.1+,
-`kakao-ios-sdk`, `GoogleSignIn-iOS`, `Pulse`, `Lottie` 4.5.2+, `Kingfisher`.
+`kakao-ios-sdk`, `GoogleSignIn-iOS`, `Pulse`, `Lottie` 4.5.2+.
 
 ---
 
@@ -400,7 +400,7 @@ Log.trace("닉네임 저장 요청: \(nickname)", category: .debug, level: .info
 ```
 
 - **카테고리:** `.debug`, `.network`, `.storage`, `.view`, `.system`, `.custom(...)`
-- **Pulse**(디버그 콘솔)는 `App` 타겟에서 `Log.handler`로 연결되며, 시뮬레이터/디버그 빌드에서 흔들기 제스처(Simulator 메뉴 `Device > Shake` / `Ctrl+Cmd+Z`)로 호출.
+- **Pulse**(디버그 콘솔)는 `App` 타겟에서 `Log.handler`로 연결되며, Debug/Beta 빌드에서만 흔들기 제스처(Simulator 메뉴 `Device > Shake` / `Ctrl+Cmd+Z`)로 호출. Release에서는 `#if DEBUG || BETA`로 컴파일에서 제외돼 열리지 않는다.
 
 ---
 
@@ -492,6 +492,18 @@ private enum Metrics {
 - `.xcodeproj` / `.xcworkspace` 직접 편집 금지 (Tuist 생성물)
 - 의존성/타겟 변경 후 `tuist generate`로 검증한 상태에서만 커밋
 - Asset 추가 후 SwiftGen 미실행 상태로 코드 푸시 금지
+- **에셋 용량 (#221):**
+  - 이미지는 표시 크기의 @3x를 넘기지 않는다. 카드·배경처럼 큰 그림에는 @1x를 넣지 않는다 (iPhone 전용·iOS 26이라 @1x 기기가 없다).
+  - 파일 한 개가 200KB를 넘으면 PR 본문에 이유를 적는다. PR 검사 `Asset Size`가 경고로 알려 준다. 200KB는 제안값이다 (#221 이후 앱에서 가장 큰 이미지가 약 90KB).
+  - 단순한 도형은 벡터(SVG·PDF), 투명 없는 큰 그림은 JPEG(품질 90, 4:4:4), 투명 있는 큰 그림은 HEIC로 넣는다. 카탈로그는 JPEG는 그대로 담지만 HEIC는 원본 옆에 약 3배 크기의 대체본을 함께 담는다(그래도 같은 그림을 PNG로 넣을 때보다 작다). 에셋 카탈로그는 PNG를 빌드 때 다시 압축하므로 PNG 파일만 줄여도 결과가 줄지 않고, 카탈로그의 `lossy` 옵션은 색을 RGB555로 낮추므로 쓰지 않는다.
+  - 줄인 효과는 원본이 아니라 빌드 결과물(`.app`·`Assets.car`)로 잰다.
+  - 폰트는 실제로 쓰는 굵기만 넣는다 (현재 Pretendard SemiBold·Medium, CookieRun Black). 굵기를 추가할 때는 파일, `Project.swift`의 `UIAppFonts`, `Font+.swift`의 목록과 `Weight`를 함께 고친다.
+  - 움직임이 있는 화면은 반영 전에 실기기에서 끊김을 확인한다.
+- **오픈소스 라이선스 고지 (#371):** 앱에 들어가는 패키지 · 폰트의 라이선스는 iOS 설정 앱 › OSS › 오픈소스 라이선스(`Targets/App/Resources/Settings.bundle`)로 고지한다. 앱 안 화면은 없다.
+  - 목록은 LicensePlist가 `Tuist/Package.resolved`와 받아 둔 소스(`Tuist/.build`)에서 만들고, 결과를 커밋한다. 다시 만들기: `brew install licenseplist` 후 `sh scripts/update-licenses.sh`
+  - 패키지를 더하거나 빼면 앱 빌드의 `Update Open Source Licenses` 단계가 낡은 목록을 알아채 LicensePlist가 있으면 다시 만든다(바뀐 `Settings.bundle` · `Licenses/inputs.sha256`을 함께 커밋). 없으면 경고만 남긴다
+  - 폰트처럼 패키지가 아닌 것은 `Licenses/license_plist.yml`의 `manual`에 적고 전문은 `Licenses/manual/`에 둔다. 폰트를 더하면 여기에도 더한다
+- **리소스 위치 (#224):** 같은 파일을 앱 본체와 `DesignSystem.framework`에 두 벌 넣지 않는다. 폰트 파일은 `Targets/DesignSystem/Resources/Fonts`에 두되 앱 타깃만 담고(`UIAppFonts`는 앱 본체에서 찾는다), 이미지·색·로티는 DesignSystem 타깃만 담는다. 앱 아이콘과 런치 화면 그림·색은 `Targets/App/Resources/AppAssets.xcassets`에 둔다. 이 중 `Splash` 그림과 `Blue-500-Primary`는 런치 화면(앱 본체)과 앱 코드(프레임워크)가 각각 읽어야 해서 사본이므로, 바꿀 때 양쪽을 함께 고친다.
 
 ---
 
@@ -505,21 +517,25 @@ private enum Metrics {
 |---|---|---|
 | Xcode | 26.x | Mac App Store / Apple Developer |
 | mise | 최신 | `brew install mise` |
-| Tuist | 4.46.1 | `mise install` (자동) |
+| Tuist | 4.203.3 (`mise.toml` 핀) | `mise install` — **§10.5 참고** |
 | SwiftLint | 최신 | `brew install swiftlint` |
 
 ### 10.2 최초 세팅 순서
 
 ```sh
 # 1) 도구 설치
-mise install                                      # → tuist 4.46.1
+mise install                                      # → tuist 4.203.3
 
 # 2) 시크릿 배치 (별도 채널로 받은 파일)
 #    템플릿: JiuJitsuConnect/Configs/Secrets.xcconfig.example.md
 cp <받은 파일> JiuJitsuConnect/Configs/Secrets.xcconfig
-cp <받은 파일> JiuJitsuConnect/Secrets/GoogleService-Info.plist
+cp <받은 파일> JiuJitsuConnect/Secrets/GoogleService-Info.plist       # 운영 Firebase — Release
+cp <받은 파일> JiuJitsuConnect/Secrets/GoogleService-Info-Dev.plist   # dev Firebase — Debug · Beta
+#    dev 파일은 Firebase 콘솔 OSS-BJJ-dev 프로젝트 → 프로젝트 설정 → iOS 앱에서 받는다.
+#    빌드 단계 `Copy GoogleService-Info.plist`가 구성에 맞는 파일을 앱에 `GoogleService-Info.plist`로 넣는다(#423).
 
 # 3) 의존성 + 프로젝트 생성
+#    mise가 mise.toml 핀(4.203.3)을 쓴다. `tuist version`으로 확인 — §10.5
 cd JiuJitsuConnect
 tuist install
 tuist generate
@@ -532,7 +548,7 @@ open JiuJitsuConnect.xcworkspace
 
 - **스킴:** `App` (Debug/Release) 또는 `App-Beta` (Beta)
 - **디바이스:** iPhone 시뮬레이터 (iOS 26.0+)
-- **Pulse 디버그 콘솔:** Debug 빌드에서 시뮬레이터 흔들기(`Device > Shake` / `Ctrl+Cmd+Z`)로 호출
+- **Pulse 디버그 콘솔:** Debug/Beta 빌드에서 시뮬레이터 흔들기(`Device > Shake` / `Ctrl+Cmd+Z`)로 호출
 
 ### 10.4 트러블슈팅
 
@@ -541,14 +557,47 @@ open JiuJitsuConnect.xcworkspace
 | `Project.swift` 변경이 Xcode에 반영되지 않음 | `tuist generate` 재실행 |
 | Asset이 코드에서 인식되지 않음 | `swiftgen` 실행 후 `tuist generate` |
 | Firebase / Kakao / Google 관련 빌드 에러 | `Configs/Secrets.xcconfig` 및 `Secrets/GoogleService-Info.plist` 배치 확인 |
-| Pulse 콘솔이 뜨지 않음 | Debug 빌드인지 확인, 시뮬레이터 흔들기 제스처 |
+| `Copy GoogleService-Info.plist` 단계에서 빌드 실패 | 그 구성의 Firebase plist가 없음. Debug · Beta는 `Secrets/GoogleService-Info-Dev.plist`(§10.2), Release는 `Secrets/GoogleService-Info.plist` |
+| Pulse 콘솔이 뜨지 않음 | Debug/Beta 빌드인지 확인(Release는 의도적으로 비활성), 시뮬레이터 흔들기 제스처 |
+| `module map file ... not found` 로 빌드 실패 | 구버전 tuist로 generate됨. `tuist version`이 4.203.3인지 보고 `tuist install && tuist generate` 재실행 — §10.5 |
+
+### 10.5 Tuist 버전 (2026-11-21 핀 변경)
+
+`mise.toml`은 tuist를 **4.203.3으로 핀**한다. Xcode Cloud(`ci_post_clone.sh`)도 같은 핀을 읽는다.
+
+예전 핀 4.46.1로 generate하면 빌드가 이렇게 깨진다.
+
+```
+error: module map file '.../Tuist/.build/checkouts/GoogleUtilities/../../tuist-derived/
+GoogleUtilities_Environment/GoogleUtilities_Environment.modulemap' not found
+```
+
+`Tuist/.build/checkouts/<pkg>`가 `~/.cache/swifterpm/sources/...`로 가는 심볼릭 링크라서,
+구버전이 만든 모듈맵 경로의 `../..`가 SPM 공유 캐시 폴더 안을 가리키기 때문이다.
+
+이 오류가 나면 다른 tuist(전역 mise 설정, 예전 설치본)가 잡힌 것이다.
+
+```sh
+cd JiuJitsuConnect
+tuist version                       # 4.203.3이어야 한다
+mise install                        # 아니면 핀 버전 설치
+tuist install && tuist generate
+```
+
+- 핀을 바꿀 때는 `mise.toml`만 고친다. CI도 그 값을 따른다.
 
 ---
 
 ## 부록 A. CI / 자동화
 
 `.github/workflows/Project Automation.yml` — 이슈/PR ↔ GitHub Project V2 자동 동기화 (라벨, 상태, 우선순위, Epic, 플랫폼 라벨링).
-빌드/테스트/배포 자동화 job은 현재 미구성.
+빌드/테스트 자동화 job은 현재 미구성.
+
+**TestFlight 배포 (Xcode Cloud):** `main`에 PR이 머지되면 Xcode Cloud가 `App-Beta` 스킴(Beta 구성, dev 서버)을 Archive해 TestFlight 내부 테스트로 올린다. `main`은 develop → main 릴리스 PR 전용.
+- `ci_scripts/ci_post_clone.sh`: 시크릿 파일 복원 → tuist(`mise.toml` 핀) 설치 → `tuist install && tuist generate`
+- 시크릿은 Xcode Cloud 워크플로 환경 변수 `SECRETS_XCCONFIG_BASE64`, `GOOGLE_SERVICE_INFO_PLIST_BASE64`(운영 Firebase), `GOOGLE_SERVICE_INFO_DEV_PLIST_BASE64`(dev Firebase, Beta 아카이브가 씀)(모두 Secret)에 base64로 넣는다. 하나라도 없으면 `ci_post_clone.sh`가 멈춘다. 시크릿 파일이 바뀌면 이 값도 갱신한다.
+- 빌드 번호는 Xcode Cloud가 매긴다. 다음 번호는 App Store Connect > Xcode Cloud 설정에서 바꾼다.
+- `Tuist/Package.resolved`는 커밋한다. 의존성을 올릴 때만 `tuist install --update` 후 함께 커밋한다.
 
 ## 부록 B. AI 도구 설정
 

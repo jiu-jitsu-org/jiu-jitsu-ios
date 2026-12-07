@@ -114,7 +114,7 @@ public struct ProfileImageEditView: View {
         Button(action: action) {
             HStack(spacing: 0) {
                 Text(title)
-                    .font(Font.pretendard.bodyS)
+                    .font(Font.pretendard.bodyM)
                     .foregroundStyle(Color.component.bottomSheet.unselected.listItem.label)
 
                 Spacer()
@@ -140,8 +140,10 @@ public struct ProfileImageEditView: View {
     }
 
     private var cancelButton: some View {
+        // 긍정 행동이 아니라 닫기라 파란 면 대신 회색 면(대회 기록 시트와 같음)
         CTAButton(
             title: "취소",
+            type: .neutral,
             action: {
                 store.send(.view(.cancelTapped))
             }
@@ -154,8 +156,8 @@ public struct ProfileImageEditView: View {
 
 // MARK: - PressableRowButtonStyle
 
-/// 터치 다운 동안에만 배경을 노출하는 옵션 행 버튼 스타일
-private struct PressableRowButtonStyle: ButtonStyle {
+/// 터치 다운 동안에만 배경을 노출하는 옵션 행 버튼 스타일 (대회 선택 시트에서도 쓴다)
+struct PressableRowButtonStyle: ButtonStyle {
     let cornerRadius: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {
