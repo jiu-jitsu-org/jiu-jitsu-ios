@@ -118,6 +118,9 @@ public struct NicknameSettingFeature: Sendable {
             /// 응답을 못 받은 가입이 서버에선 끝났던 것으로 보임(QA A5-7) — 같은 계정으로 다시 로그인하면 바로 들어간다.
             case signupMayHaveCompleted
             case didUpdateNickname(String)  // 닉네임 수정 저장 완료 — 부모가 화면을 닫고 프로필 반영
+            /// 정지 · 영구 차단이라 서버가 닉네임 바꾸기를 거절함(403 U0017, #550). 다시 눌러도 같으니
+            /// 부모가 화면을 닫고(닉네임은 그대로) 이유와 끝나는 때를 안내한다. `until`이 nil이면 영구 차단.
+            case nicknameChangeBlockedBySuspension(until: Date?)
             case cancel
         }
     }
@@ -433,6 +436,11 @@ public struct NicknameSettingFeature: Sendable {
 
     /// 수정 모드는 화면을 닫지 않고 그 자리에서 원인을 안내한다(정책 2.3).
     private func handleEditError(state: inout State, error: Error) -> Effect<Action> {
+        if case let .accountSuspended(until) = error as? DomainError {
+            analyticsClient.logErrorShown(error)
+            state.isKeyboardVisible = false
+            return .send(.delegate(.nicknameChangeBlockedBySuspension(until: until)))
+        }
         if case let .apiError(code, _) = error as? DomainError {
             switch code {
             case .nicknameDuplicated:

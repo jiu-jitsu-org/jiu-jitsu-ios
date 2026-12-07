@@ -611,6 +611,11 @@ public struct MyProfileFeature: Sendable {
                     .send(.delegate(.profileUpdated))
                 )
                 
+            case let .destination(.presented(.nicknameSetting(.delegate(.nicknameChangeBlockedBySuspension(until))))):
+                // 다시 눌러도 같은 거절이라 화면을 닫는다. 서버에 반영되지 않아 MY의 닉네임은 원래 값 그대로다(#550).
+                state.destination = nil
+                return .send(.internal(.showToast(Self.suspensionToast(until: until))))
+
             case .destination(.presented(.nicknameSetting(.delegate(.cancel)))):
                 // 취소 - 아무것도 하지 않음
                 return .none
@@ -1771,6 +1776,10 @@ public struct MyProfileFeature: Sendable {
                 state.isProfileImageDeleting = false
                 Log.trace("Failed to update profile image url: \(error)", category: .network, level: .error)
                 analyticsClient.logErrorShown(error)
+                // 정지 · 영구 차단이면 다시 시도해도 같으니 이유와 끝나는 때를 알린다(#550). 사진은 위에서 원래대로 되돌렸다.
+                if case let .accountSuspended(until) = error as? DomainError {
+                    return .send(.internal(.showToast(Self.suspensionToast(until: until))))
+                }
                 return .send(.internal(.showToast(.init(
                     message: "프로필을 저장하지 못했어요. 다시 시도해 주세요", status: .error
                 ))))
@@ -1885,6 +1894,11 @@ public struct MyProfileFeature: Sendable {
     private static func beginProfileSave(_ state: inout State) {
         state.isLoadingProfile = true
         state.profileSaveGeneration += 1
+    }
+
+    /// 정지 · 영구 차단이라 닉네임 · 사진 바꾸기를 서버가 거절함(#550). 웹(#702)과 같은 '지금은 할 수 없음' 경고 토스트.
+    private static func suspensionToast(until: Date?) -> ToastState {
+        ToastState(message: SuspensionNotice.profileChangeBlocked(until: until), status: .warning)
     }
 
     /// 앞 저장(또는 처음 불러오기)이 끝나기 전에 새 저장 · 저장 화면 진입을 막을 때의 안내(#155).

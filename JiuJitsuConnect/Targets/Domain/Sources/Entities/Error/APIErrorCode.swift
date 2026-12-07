@@ -29,7 +29,8 @@ public enum APIErrorCode: String, Equatable {
     case alreadyWithdrawn = "U0004" // 이미 탈퇴 처리된 계정
     case withdrawnAccountExpired = "U0005" // 탈퇴 후 30일이 지나 영구 삭제된 계정
     case alreadyReported = "U0008" // 이미 신고한 대상 (글 · 댓글 · 회원)
-        
+    case accountSuspended = "U0017" // 정지 · 영구 차단된 계정의 쓰기 거절(403). 앱에선 `DomainError.accountSuspended`로 올린다(#550)
+
     /// 클라이언트에서 알 수 없는 새로운 에러 코드를 처리하기 위한 케이스
     case unknown
     
