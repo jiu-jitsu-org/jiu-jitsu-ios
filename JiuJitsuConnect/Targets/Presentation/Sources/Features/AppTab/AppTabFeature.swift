@@ -95,6 +95,8 @@ public struct AppTabFeature: Sendable {
         var isRefreshingWebToken: Bool = false
         // 로그아웃 정리(서버 요청·FCM 폐기)가 끝나 게스트로 바뀌기 전까지 다시 들어온 로그아웃을 막는다.
         var isLoggingOut: Bool = false
+        // 테스트용 서버 전환으로 시작한 로그아웃이면 끝날 때 재시작 안내를 함께 띄운다(#551).
+        var isServerChangeLogout = false
 
         var authInfo: AuthInfo
 
@@ -490,6 +492,24 @@ public struct AppTabFeature: Sendable {
                     .send(.home(.deepLink(link)))
                 )
 
+            // 테스트용 서버 전환: 저장된 토큰은 지금 서버 것이라 새 서버로 넘어가기 전에 로그아웃한다(#551).
+            // 로그아웃 중이면 그 흐름이 끝날 때 안내만 바꾼다.
+            case let .home(.delegate(.debugServerChangeRequested(server))):
+                guard !state.authInfo.isGuest else {
+                    return .send(.internal(.showToast(ToastState(message: Self.restartNotice(for: server), status: .info))))
+                }
+                state.isServerChangeLogout = true
+                return .send(.internal(.performWebLogout))
+
+            // 홈 웹 origin이 바뀌면(테스트용 IP 적용 · 해제) 대회 탭 웹도 같은 origin으로 다시 만든다.
+            // 그대로 두면 옛 origin에 남은 대회 탭은 앱 웹 호스트에서 빠져 브리지 메시지가 모두 버려진다.
+            case .home(.delegate(.debugWebOriginChanged)):
+                state.competition = CompetitionTabFeature.State(
+                    base: state.home.url,
+                    accessToken: state.home.accessToken ?? state.authInfo.accessToken
+                )
+                return .none
+
             // 테스트용 '딥링크로 열기'도 실제 링크와 같은 라우팅을 거친다.
             case let .home(.delegate(.debugDeepLinkRequested(link))):
                 return .send(.deepLink(link))
@@ -584,6 +604,12 @@ public struct AppTabFeature: Sendable {
 
             case .internal(.webLogoutCompleted):
                 state.isLoggingOut = false
+                // 로그아웃을 기다리는 사이 재시작 대기를 취소했을 수 있어, 끝나는 시점의 선택으로 문구를 정한다.
+                let pendingServer = ServerEnvironment.selected
+                let logoutToast = state.isServerChangeLogout && pendingServer != ServerEnvironment.current
+                    ? ToastState(message: "로그아웃했어요. \(Self.restartNotice(for: pendingServer))", status: .success)
+                    : AccountNotice.loggedOutToast
+                state.isServerChangeLogout = false
                 Self.resetToGuest(&state)
                 return .merge(
                     // 다음 실행엔 로그인 화면부터(#526).
@@ -597,7 +623,7 @@ public struct AppTabFeature: Sendable {
                     .cancel(id: CancelID.notificationPermission),
                     .cancel(id: CancelID.webTokenRefresh),
                     // 정리를 모두 마친 뒤 알린다 — 홈으로 돌아온 것만으로는 로그아웃이 됐는지 알 수 없다(#385).
-                    .send(.internal(.showToast(AccountNotice.loggedOutToast)))
+                    .send(.internal(.showToast(logoutToast)))
                 )
 
             case let .internal(.sessionEvent(event)):
@@ -826,6 +852,10 @@ extension AppTabFeature {
             await FCMAppInfoSync.syncRefreshedToken(token, userClient: userClient)
         }
         .cancellable(id: CancelID.deviceTokenSync, cancelInFlight: true)
+    }
+
+    static func restartNotice(for server: ServerEnvironment.Server) -> String {
+        "앱을 다시 켜면 \(server.debugTitle)로 연결돼요"
     }
 
     /// 로그아웃·탈퇴 — 이 기기로 이전 계정 푸시가 가지 않게 FCM 토큰을 폐기한다.

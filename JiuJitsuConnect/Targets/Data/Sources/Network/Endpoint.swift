@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import CoreKit
 
 public protocol Endpoint: Sendable {
     var baseURL: String { get }
@@ -33,6 +34,15 @@ public enum HTTPMethod: String {
 }
 
 public extension Endpoint {
+
+    /// 앱 API 주소. 테스트용 서버 전환(Debug · Beta)이 고른 서버를 따른다(#551).
+    var baseURL: String {
+        let baseURL = ServerEnvironment.apiBaseURL
+        guard !baseURL.isEmpty else {
+            fatalError("BASE_URL is not set in Info.plist")
+        }
+        return baseURL
+    }
     
     // 기본값 설정
     var headers: [String: String]? {

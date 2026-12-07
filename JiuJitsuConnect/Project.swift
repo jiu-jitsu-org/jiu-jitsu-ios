@@ -155,6 +155,8 @@ let appInfoPlist: [String: Plist.Value] = {
         // Debug/Beta 구성에만 값이 정의돼 있고, Release에서는 빈 문자열로 치환된다.
         "DEBUG_WEB_URL_DEV": "$(DEBUG_WEB_URL_DEV)",
         "DEBUG_WEB_URL_PROD": "$(DEBUG_WEB_URL_PROD)",
+        // 테스트용 서버 전환에서 운영을 고르면 앱 API도 운영으로 보낸다(#551). Release에서는 빈 문자열.
+        "DEBUG_BASE_URL_PROD": "$(DEBUG_BASE_URL_PROD)",
         "IMAGEKIT_PUBLIC_KEY": "$(IMAGEKIT_PUBLIC_KEY)",
         // 테스트용 커뮤니티 웹뷰 도메인 변경(IP/HTTP) 지원을 위한 ATS 예외.
         // - NSAllowsArbitraryLoadsInWebContent: WKWebView가 임의 http(IP 포함)를 로드 가능.
@@ -214,14 +216,16 @@ let project = Project(
                 "BASE_URL": "$(BASE_URL_DEV)",
                 "WEB_URL": "$(WEB_URL_DEV)",
                 "DEBUG_WEB_URL_DEV": "$(WEB_URL_DEV)",
-                "DEBUG_WEB_URL_PROD": "$(WEB_URL_PROD)"
+                "DEBUG_WEB_URL_PROD": "$(WEB_URL_PROD)",
+                "DEBUG_BASE_URL_PROD": "$(BASE_URL_PROD)"
             ], xcconfig: .relativeToRoot("Configs/Secrets.xcconfig")),
             .release(name: "Beta", settings: [
                 "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "BETA",
                 "BASE_URL": "$(BASE_URL_DEV)",
                 "WEB_URL": "$(WEB_URL_DEV)",
                 "DEBUG_WEB_URL_DEV": "$(WEB_URL_DEV)",
-                "DEBUG_WEB_URL_PROD": "$(WEB_URL_PROD)"
+                "DEBUG_WEB_URL_PROD": "$(WEB_URL_PROD)",
+                "DEBUG_BASE_URL_PROD": "$(BASE_URL_PROD)"
             ], xcconfig: .relativeToRoot("Configs/Secrets.xcconfig")),
             .release(name: "Release", settings: [
                 "BASE_URL": "$(BASE_URL_PROD)",

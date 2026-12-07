@@ -5,15 +5,17 @@
 //  웹뷰가 로드하는 도메인 설정(Info.plist)을 읽는 단일 창구.
 //  값은 Secrets.xcconfig의 WEB_URL_DEV / WEB_URL_PROD에서 출발해
 //  Project.swift가 구성별(Debug·Beta → dev, Release → prod)로 WEB_URL에 확정한다.
+//  Debug · Beta는 테스트용 서버 전환으로 이번 실행의 서버를 고른다(CoreKit `ServerEnvironment`, #551).
 //
 
+import CoreKit
 import Foundation
 import WebKit
 
 enum WebEnvironment {
-    /// 이 빌드 구성이 바라보는 웹 도메인. 오버라이드가 없을 때 커뮤니티 웹뷰가 로드한다.
+    /// 이번 실행이 바라보는 웹 도메인(테스트용 서버 전환 반영, #551). 오버라이드가 없을 때 커뮤니티 웹뷰가 로드한다.
     static var webURLString: String {
-        string(forKey: "WEB_URL")
+        ServerEnvironment.webBaseURL
     }
 
     /// 유니버설 링크로 진입을 허용할 호스트 집합.
@@ -36,9 +38,15 @@ enum WebEnvironment {
     static func debugOverrideURL() -> URL? {
         guard
             let override = UserDefaults.standard.string(forKey: debugURLOverrideKey),
-            !override.isEmpty
+            !override.isEmpty,
+            // 서버 전환이 웹 오버라이드로 운영 · 개발 주소를 넣던 이전 버전의 값은 무시한다 — 남아 있으면 웹만 다른 서버를 본다(#551).
+            !serverWebURLStrings.contains(override)
         else { return nil }
         return URL(string: override)
+    }
+
+    private static var serverWebURLStrings: Set<String> {
+        Set([string(forKey: "WEB_URL"), string(forKey: "DEBUG_WEB_URL_DEV"), string(forKey: "DEBUG_WEB_URL_PROD")].filter { !$0.isEmpty })
     }
 #endif
 

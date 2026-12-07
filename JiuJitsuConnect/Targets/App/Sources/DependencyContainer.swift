@@ -26,6 +26,13 @@ public final class DependencyContainer {
         // Pulse 콘솔은 Debug/Beta 전용이므로 Release에서는 로그를 Pulse 저장소에 쌓지 않는다.
         #if DEBUG || BETA
         Log.handler = PulseLogHandler()
+        // 테스트용 서버 전환 뒤 재시작 전에 다시 로그인했다면 저장된 토큰은 지난 서버 것이다.
+        // 새 서버에 보내면 세션 만료로 끝나므로, 어떤 요청보다 먼저 지워 로그아웃 상태로 시작한다(#551).
+        // 웹 세션 쿠키 · 기기 푸시 토큰은 스플래시가 정리한다.
+        if ServerEnvironment.didChangeSinceLastLaunch {
+            sharedTokenStorage.clear()
+            Log.trace("서버가 바뀌어 저장된 토큰을 지움: \(ServerEnvironment.current.rawValue)", category: .system, level: .info)
+        }
         #endif
     }
 
