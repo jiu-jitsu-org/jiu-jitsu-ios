@@ -28,7 +28,10 @@ public enum DomainError: Error, Equatable {
     /// 앱이 모르는 서버 코드 또는 코드 없는 4xx · 5xx.
     /// 사용자 안내 · 문의에 쓰도록 원래 코드 문자열과 HTTP 상태를 남긴다(#379).
     case serverError(code: String?, statusCode: Int?, message: String?)
-    
+    /// 정지 · 영구 차단된 계정이라 서버가 쓰기를 거절함(403 U0017, #550).
+    /// `until`: 정지가 끝나는 때. 영구 차단이거나 서버 값을 읽지 못하면 `nil`.
+    case accountSuspended(until: Date?)
+
     // MARK: - 개발/환경(Development) 관련 에러
     /// 최상위 ViewController를 찾을 수 없음
     case cannotFindRootViewController
