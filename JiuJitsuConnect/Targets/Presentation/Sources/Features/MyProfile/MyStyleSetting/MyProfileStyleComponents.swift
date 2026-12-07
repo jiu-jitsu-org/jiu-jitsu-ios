@@ -386,36 +386,11 @@ private struct FavoriteStyleCardFront: View {
         .background(Color.white)
     }
 
-    /// 캐릭터가 크게 담긴 그림(조르기)은 줄여서 다른 두 장과 크기를 맞춘다.
-    /// 줄이면 비는 양옆은 그 띠 그림의 바탕색으로 채우고, 줄인 그림의 양 끝을 부드럽게 녹인다.
-    @ViewBuilder
     private func art(_ style: any StyleSelectable, belt: BeltRank) -> some View {
         // 칸 폭이 약 120pt 이하라 작은 판(360px)을 쓴다 — 큰 판을 쓰면 장당 메모리가 4배
-        let image = style.velvetArtSmall(belt: belt).swiftUIImage
-        let zoom = VelvetPose(style: style)?.compactZoom ?? 1
-        if zoom < 1 {
-            // 줄이면 비는 양옆은 그 띠 그림의 바탕색으로 채우고, 줄인 그림의 양 끝을 바탕에 녹인다
-            belt.velvetArtBackground
-                .overlay {
-                    image.resizable().scaledToFill()
-                        .scaleEffect(zoom)
-                        .mask {
-                            LinearGradient(
-                                stops: [
-                                    .init(color: .clear, location: 0.08),
-                                    .init(color: .black, location: 0.3),
-                                    .init(color: .black, location: 0.7),
-                                    .init(color: .clear, location: 0.92)
-                                ],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        }
-                }
-                .clipped()
-        } else {
-            image.resizable().scaledToFill()
-        }
+        style.velvetArtSmall(belt: belt).swiftUIImage
+            .resizable()
+            .scaledToFill()
     }
 
     /// 아직 안 고른 칸 — 고른 카드와 같은 흰 카드에, 그림 자리만 옅은 회색 면으로 비워 둔다.
@@ -608,18 +583,4 @@ private struct DecorativeCardConfig: Identifiable {
     )
     .padding()
     .background(Color.component.background.default)
-}
-
-private extension VelvetPose {
-    /// MY 칸 작은 카드에서 그림을 줄이는 비율 — 캐릭터가 원본에서 크게 담긴 장면만 줄인다
-    var compactZoom: CGFloat {
-        self == .choke ? 0.84 : 1
-    }
-}
-
-private extension BeltRank {
-    /// 벨벳 그림의 바탕색(넘김 문서) — 줄인 그림의 빈 양옆을 채운다
-    var velvetArtBackground: Color {
-        pick(Color(hex: "#30364A"), Color(hex: "#1E3A8A"), Color(hex: "#4B2399"), Color(hex: "#4A2A17"), Color(hex: "#5A0C16"))
-    }
 }
