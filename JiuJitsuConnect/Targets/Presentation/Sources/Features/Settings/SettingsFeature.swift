@@ -22,6 +22,8 @@ public struct SettingsFeature: Sendable {
         static let serviceTerms = makeURL(path: "/policies/terms-of-service")
         static let privacyPolicy = makeURL(path: "/policies/privacy-policy")
         static let marketingConsent = makeURL(path: "/policies/marketing-consent")
+        // 커뮤니티 이용 규칙(#331) — 웹 페이지는 jiu-jitsu-frontend#176. 페이지가 아직 없으면 웹뷰가 실패 화면(다시 시도)을 보인다.
+        static let communityGuidelines = makeURL(path: "/policies/community-guidelines")
         // 공지사항(#369) — 웹 공지 화면(jiu-jitsu-frontend#509)을 약관과 같은 웹뷰로 연다.
         static let notices = makeURL(path: "/notices")
 
@@ -105,6 +107,7 @@ public struct SettingsFeature: Sendable {
             case termsButtonTapped
             case privacyPolicyButtonTapped
             case marketingConsentButtonTapped
+            case communityGuidelinesButtonTapped
             case inquiryButtonTapped
             case loginButtonTapped
             case logoutButtonTapped
@@ -209,6 +212,11 @@ public struct SettingsFeature: Sendable {
             case .view(.marketingConsentButtonTapped):
                 // 가입 때 동의한 마케팅 수신 약관을 가입 후에도 다시 볼 수 있게 한다(#74).
                 guard let url = TermsURL.marketingConsent else { return .none }
+                state.termsWebCover = TermsWebViewFeature.State(url: url)
+                return .none
+
+            case .view(.communityGuidelinesButtonTapped):
+                guard let url = TermsURL.communityGuidelines else { return .none }
                 state.termsWebCover = TermsWebViewFeature.State(url: url)
                 return .none
 
