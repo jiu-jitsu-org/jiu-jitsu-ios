@@ -155,7 +155,7 @@ enum VelvetPose {
         case .guardPosition, .top: return (0.045, 0.276, 0.955, 0.724)
         case .guardPass: return (0.106, 0.238, 0.898, 0.823)
         case .sweep: return (0.151, 0.239, 0.849, 0.849)
-        case .choke: return (0.151, 0.289, 0.849, 0.849)
+        case .choke: return (0.137, 0.302, 0.861, 0.811)
         case .armLock: return (0.074, 0.252, 0.826, 0.968)
         case .legLock: return (0.127, 0.292, 0.907, 0.855)
         case .escape: return (0.068, 0.244, 0.918, 0.789)

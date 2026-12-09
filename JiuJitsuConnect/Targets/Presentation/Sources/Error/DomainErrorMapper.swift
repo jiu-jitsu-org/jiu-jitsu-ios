@@ -51,7 +51,11 @@ public struct DomainErrorMapper {
                 return .info(APIErrorCode.unknown.displayMessage)
             }
             return .toast("잠시 문제가 생겼어요. 다시 시도해 주세요")
-        
+
+        case .accountSuspended:
+            // 막히는 동작마다 문구를 따로 두는 게 맞다(프로필은 SuspensionNotice). 여기는 그걸 놓쳤을 때의 폴백.
+            return .toast("이용이 제한된 계정이에요")
+
         // 개발자 확인용 에러는 일반 메시지로 통일
         case .dataParsingFailed, .cannotFindRootViewController, .dependencyNotFound, .missingProfileData, .unknown:
             Log.trace("Critical Error: \(domainError)", category: .network, level: .error)
@@ -90,6 +94,8 @@ extension DomainErrorMapper {
             // 서버 코드가 없으면 HTTP 상태라도 남긴다.
             let shown = code ?? statusCode.map(String.init)
             return AuthFailureNotice(message: Self.retryMessage, code: shown)
+        case .accountSuspended:
+            return AuthFailureNotice(message: "이용이 제한된 계정이에요", code: APIErrorCode.accountSuspended.rawValue)
         case .networkUnavailable, .timeout, .accountProblem, .permissionRequired,
              .dataParsingFailed, .cannotFindRootViewController, .dependencyNotFound, .missingProfileData, .unknown:
             switch toDisplayError(from: error) {

@@ -71,6 +71,10 @@ public enum NetworkError: Error, LocalizedError, Sendable {
 
         case let .statusCodeError(statusCode, response):
             if let response, !response.code.isEmpty {
+                // 정지 거절은 끝나는 때를 함께 올려 화면이 이유와 기한을 안내하게 한다(#550). 다른 403은 아래 그대로.
+                if response.code == APIErrorCode.accountSuspended.rawValue {
+                    return .accountSuspended(until: ServerDateTimeParser.parse(response.suspendedUntil))
+                }
                 if let errorCode = APIErrorCode(rawValue: response.code) {
                     return .apiError(code: errorCode, message: response.message)
                 }
