@@ -355,11 +355,19 @@ public struct AppTabView: View {
         )
     }
 
-    // 관심 대회 알림을 켰는데 기기 알림이 꺼져 있을 때(#257). 앱은 다시 물을 수 없어 설정 앱으로 보낸다.
+    // 관심 대회 알림(#257) · 글 · 밸런스 게임 종(#466)을 켰는데 기기 알림이 꺼져 있을 때. 앱은 다시 물을 수 없어 설정 앱으로 보낸다.
+    // 본문은 켠 곳이 알려 주는 것에 맞춘다(#564).
+    private var deviceNotificationAlertMessage: String {
+        switch store.deviceNotificationAlertTopic {
+        case .competition: "설정에서 알림을 켜면 관심 대회 마감 전날 알려 드릴게요."
+        case .content: "설정에서 알림을 켜면 새 소식을 바로 알려 드릴게요."
+        }
+    }
+
     private var deviceNotificationAlertConfiguration: AppAlertConfiguration {
         AppAlertConfiguration(
             title: "기기 알림이 꺼져 있어요",
-            message: "설정에서 알림을 켜면 관심 대회 마감 전날 알려 드릴게요.",
+            message: deviceNotificationAlertMessage,
             primaryButton: .init(
                 title: "설정으로 가기",
                 style: .primary,
