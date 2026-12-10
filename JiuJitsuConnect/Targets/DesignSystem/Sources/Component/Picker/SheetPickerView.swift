@@ -286,6 +286,9 @@ private struct SheetPickerWheel<Item: Identifiable & Hashable>: View {
                     pickerItemView(item, index: index)
                         .scaleEffect(depthScale(for: index))
                         .opacity(depthOpacity(for: index))
+                        // 힌트는 스크롤 위치 대신 칸들을 그려지는 자리만 잠깐 옮겨 보인다(mask는 스크롤 뷰에 있어 보이는 칸 틀은 그대로).
+                        // 스크롤 뷰 전체를 옮기면 위 여백이 바뀌며 스크롤 위치가 두 값 사이를 끝없이 오가 앱이 멈춘다(#565, 마지막 칸에서 시작할 때).
+                        .offset(y: -hintShift * slotPitch)
                         // 보이는 칸 밖 항목은 가려져 안 보이므로 눌리지 않게 한다 — 빈 곳을 누르면 끌기만 된다.
                         .allowsHitTesting(!limitsTapToVisibleRows || abs(index - centeredIndex) <= rowsAroundCenter)
                 }
@@ -294,8 +297,6 @@ private struct SheetPickerWheel<Item: Identifiable & Hashable>: View {
             .frame(maxWidth: .infinity)
             .scrollTargetLayout()
         }
-        // 힌트는 스크롤 위치 대신 휠 전체를 잠깐 옮겨 보인다(아래 mask는 제자리라 보이는 칸 틀은 그대로).
-        .offset(y: -hintShift * slotPitch)
         .scrollPosition($position)
         // 자유 스크롤 대신 슬롯 격자에 스냅 → 손을 떼면 항상 항목이 정확히 중앙에 정렬되어
         // 여러 피커를 나란히 둘 때 행끼리 수평 정렬이 어긋나지 않는다.
