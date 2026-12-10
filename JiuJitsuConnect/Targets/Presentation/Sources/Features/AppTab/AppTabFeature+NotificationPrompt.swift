@@ -142,10 +142,14 @@ extension AppTabFeature {
         .cancellable(id: CancelID.notificationPermission, cancelInFlight: true)
     }
 
-    /// 웹이 관심 대회 알림을 켠 뒤 그 웹 화면이 본 기기 알림 상태(#395). 웹의 성공 토스트는 기기 알림이 켜져 있을 때만 뜨므로,
+    /// 웹이 관심 대회 알림(#395) · 글 · 밸런스 게임 종(#466)을 켠 뒤 그 웹 화면이 본 기기 알림 상태. 웹의 성공 토스트는 기기 알림이 켜져 있을 때만 뜨므로,
     /// 꺼져 있으면 이 안내가 유일한 답이다. 관심 등록마다 오므로 꺼짐 안내는 로그인 동안 한 번만 띄운다.
     /// 권한 창을 기다리는 사이 로그아웃 · 세션 만료로 게스트가 됐으면 띄우지 않는다.
-    static func handleWebCompetitionAlertsCheck(_ check: DeviceNotificationCheck, into state: inout State) -> Effect<Action> {
+    static func handleWebDeviceAlertsCheck(
+        _ check: DeviceNotificationCheck,
+        topic: DeviceAlertTopic,
+        into state: inout State
+    ) -> Effect<Action> {
         switch check {
         case .granted:
             return .none
@@ -155,6 +159,7 @@ extension AppTabFeature {
             let close: Effect<Action> = check == .deniedNow ? closeNotificationPromptAfterAnswer(&state) : .none
             guard !state.authInfo.isGuest, !state.didShowWebDeviceNotificationAlert else { return close }
             state.didShowWebDeviceNotificationAlert = true
+            state.deviceNotificationAlertTopic = topic
             state.isDeviceNotificationAlertPresented = true
             return close
         }

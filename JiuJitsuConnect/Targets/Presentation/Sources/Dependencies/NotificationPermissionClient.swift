@@ -50,6 +50,14 @@ extension NotificationPermissionClient: DependencyKey {
     )
 }
 
+/// 기기 알림 꺼짐 안내를 띄운 곳(#564). 알려 주는 것이 달라 안내 본문을 나눈다.
+public enum DeviceAlertTopic: Equatable, Sendable {
+    /// 관심 대회 '알림 받기' · 대회 상세 종 · 설정 › 알림의 관심 대회 알림 — 마감 전날 알림
+    case competition
+    /// 글 상세 · 밸런스 게임 상세 종(#466) — 내 글 알림, 내 댓글의 답글 · 좋아요
+    case content
+}
+
 /// '관심 대회 알림'을 켠 뒤 본 기기 알림 상태(#257 · #395). 웹의 '알림 받기' · 상세 종과 설정 › 알림이 같이 쓴다.
 public enum DeviceNotificationCheck: Equatable, Sendable {
     /// 이미 허용 — 할 일이 없다.

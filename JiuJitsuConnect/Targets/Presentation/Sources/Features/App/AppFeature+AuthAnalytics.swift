@@ -203,9 +203,9 @@ extension AppFeature.Analytics {
             logPermissionAnswer(granted: granted, trigger: .settingsDevice, state: &state)
 
         // 웹의 관심 대회 '알림 받기'(#395). 권한 창은 웹 화면 Feature가 띄우고 결과만 올라온다.
-        case let .destination(.presented(.appTab(.home(.delegate(.competitionAlertsChecked(check)))))),
-             let .destination(.presented(.appTab(.competition(.delegate(.competitionAlertsChecked(check)))))),
-             let .destination(.presented(.appTab(.myPage(.delegate(.webSubview(.competitionAlertsChecked(check))))))):
+        case let .destination(.presented(.appTab(.home(.delegate(.deviceAlertsChecked(check, _)))))),
+             let .destination(.presented(.appTab(.competition(.delegate(.deviceAlertsChecked(check, _)))))),
+             let .destination(.presented(.appTab(.myPage(.delegate(.webSubview(.deviceAlertsChecked(check, _))))))):
             if check == .grantedNow || check == .deniedNow {
                 logPermissionAnswer(granted: check == .grantedNow, trigger: .competitionAlert, state: &state)
             }

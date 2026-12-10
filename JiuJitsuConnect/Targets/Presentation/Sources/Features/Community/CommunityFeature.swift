@@ -182,8 +182,9 @@ public struct CommunityFeature: Sendable {
             case debugServerChangeRequested(ServerEnvironment.Server)
             // 테스트용 웹 주소(IP)를 바꾸거나 걷어 홈 웹 origin이 바뀜 → 부모가 대회 탭 웹도 같은 origin으로 다시 만든다.
             case debugWebOriginChanged
-            // 홈 웹(피드·글 상세·알림함)의 관심 대회 '알림 받기' · 상세 종의 기기 알림 상태(#257 · #395) → 부모가 꺼짐 안내 · 토큰 등록을 맡는다.
-            case competitionAlertsChecked(DeviceNotificationCheck)
+            // 홈 웹(피드·글 상세·알림함)의 관심 대회 '알림 받기' · 상세 종(#257 · #395), 글 · 밸런스 게임 종(#466)의 기기 알림 상태와
+            // 어디서 왔는지(#564) → 부모가 꺼짐 안내 · 토큰 등록을 맡는다.
+            case deviceAlertsChecked(DeviceNotificationCheck, DeviceAlertTopic)
             // 이 스택에 쌓인 MY · 남의 프로필 띠 묻기에서 내 프로필을 저장함 → 부모가 열린 웹뷰 모두에 PROFILE_UPDATED를 보낸다.
             case profileUpdated
             // 이 스택에 쌓인 MY에서 등록 대회에 이어 붙인 기록을 저장함(QA A3-4) → 부모가 열린 웹뷰 모두에 COMPETITION_RECORD_SAVED를 보낸다.
@@ -534,12 +535,13 @@ public struct CommunityFeature: Sendable {
                 if let requestId {
                     Self.enqueue(.competitionAlertsResult(requestId: requestId, deviceEnabled: check.isEnabled), into: &state)
                 }
-                return .send(.delegate(.competitionAlertsChecked(check)))
+                return .send(.delegate(.deviceAlertsChecked(check, .competition)))
 
             case let .internal(.contentAlertsChecked(requestId, check)):
                 Self.enqueue(.contentAlertsResult(requestId: requestId, deviceEnabled: check.isEnabled), into: &state)
                 // 꺼짐 안내(로그인 동안 한 번, 대회와 같이 센다) · 토큰 등록은 대회 알림과 같은 경로로 AppTab이 맡는다(#466).
-                return .send(.delegate(.competitionAlertsChecked(check)))
+                // 안내 본문은 대회 마감이 아니라 새 소식으로 고른다(#564).
+                return .send(.delegate(.deviceAlertsChecked(check, .content)))
 
             case let .internal(.outboundDelivered(id)):
                 state.outbox.removeAll { $0.id == id }
@@ -797,8 +799,8 @@ public struct CommunityFeature: Sendable {
         case let .userProfileRequested(userId):
             // 모달 안이면 openUserProfile이 모달 스택에 쌓는다
             return .send(.openUserProfile(userId: userId))
-        case let .competitionAlertsChecked(check):
-            return .send(.delegate(.competitionAlertsChecked(check)))
+        case let .deviceAlertsChecked(check, topic):
+            return .send(.delegate(.deviceAlertsChecked(check, topic)))
         case let .homeFeedRequested(filter):
             return .send(.delegate(.homeFeedRequested(filter)))
         case let .competitionRecordRequested(payload):

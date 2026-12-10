@@ -72,6 +72,8 @@ public struct AppTabFeature: Sendable {
         var toast: ToastState?
         // 관심 대회 알림을 켰는데 기기 알림이 꺼져 있을 때 설정 앱으로 안내하는 AppAlert 표시 여부(#257)
         var isDeviceNotificationAlertPresented: Bool = false
+        // 그 안내를 띄운 곳(#564) — 본문이 따른다. 닫혀 가는 동안 문구가 바뀌지 않게 닫아도 두고, 다음에 띄울 때 덮는다.
+        var deviceNotificationAlertTopic: DeviceAlertTopic = .competition
         // 웹의 관심 대회 알림에서 꺼짐 안내를 띄웠는지(#395). 웹은 관심 등록마다 알려 와서, 여러 개 누를 때마다 뜨지 않게 한다.
         // 로그인하면 이 State가 새로 만들어져 다시 한 번 띄운다.
         var didShowWebDeviceNotificationAlert = false
@@ -415,11 +417,11 @@ public struct AppTabFeature: Sendable {
             // 관심 대회 '알림 받기' · 상세 종(#257 · #395), 글 · 밸런스 게임 종(#466). 웹은 홈 피드(글 속 대회 카드)·글 상세·알림함·대회 화면 어디서든 보내므로
             // 모든 탭의 웹을 한곳에서 받는다. 기기 알림은 메시지를 받은 웹 화면이 보고 답했다.
             // 설정 값은 웹이 서버에 저장했으니(#281) 열려 있는 설정 › 알림만 다시 읽힌다.
-            case let .competition(.delegate(.competitionAlertsChecked(check))),
-                 let .home(.delegate(.competitionAlertsChecked(check))),
-                 let .myPage(.delegate(.webSubview(.competitionAlertsChecked(check)))):
+            case let .competition(.delegate(.deviceAlertsChecked(check, topic))),
+                 let .home(.delegate(.deviceAlertsChecked(check, topic))),
+                 let .myPage(.delegate(.webSubview(.deviceAlertsChecked(check, topic)))):
                 let refresh = Self.refreshOpenNotificationSetting(state)
-                return .merge(Self.handleWebCompetitionAlertsCheck(check, into: &state), refresh)
+                return .merge(Self.handleWebDeviceAlertsCheck(check, topic: topic, into: &state), refresh)
 
             // 설정 › 알림에서 '관심 대회 알림'을 켬(#257). 웹의 '알림 받기'와 같이 기기 알림 상태를 보고 안내한다.
             // 직접 켠 동작이라 꺼짐 안내는 실행당 한 번으로 줄이지 않는다.
@@ -534,6 +536,7 @@ public struct AppTabFeature: Sendable {
                 return .none
 
             case .internal(.showDeviceNotificationAlert):
+                state.deviceNotificationAlertTopic = .competition
                 state.isDeviceNotificationAlertPresented = true
                 return .none
 

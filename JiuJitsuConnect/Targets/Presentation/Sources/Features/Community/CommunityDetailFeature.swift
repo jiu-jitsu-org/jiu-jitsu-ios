@@ -194,9 +194,9 @@ public struct CommunityDetailFeature: Sendable {
             case homeFeedRequested(HomeFeedFilter?)
             // 끝난 대회의 '내 기록에 남기기'(OPEN_COMPETITION_RECORD) → 부모가 이름·연도를 채운 대회 기록 추가를 연다. (#250)
             case competitionRecordRequested(OpenCompetitionRecordPayload)
-            // 관심 대회 '알림 받기' · 상세 종(COMPETITION_ALERTS_ENABLED)의 기기 알림 상태 → 부모가 AppTab까지 올려
-            // 꺼짐 안내 · 토큰 등록을 맡긴다. 웹에 답은 이 화면이 이미 했다. (#257 · #395)
-            case competitionAlertsChecked(DeviceNotificationCheck)
+            // 관심 대회 '알림 받기' · 상세 종(COMPETITION_ALERTS_ENABLED), 글 · 밸런스 게임 종(CONTENT_ALERTS_ENABLED)의 기기 알림 상태 →
+            // 부모가 AppTab까지 올려 꺼짐 안내 · 토큰 등록을 맡긴다. 안내 본문은 어디서 왔는지로 고른다(#564). 웹에 답은 이 화면이 이미 했다. (#257 · #395 · #466)
+            case deviceAlertsChecked(DeviceNotificationCheck, DeviceAlertTopic)
             // 대회 목록 맨 위 색(COMPETITION_HEADER_TINT) → 대회 탭이 머리줄을 그 색으로 칠한다. nil이면 기본색.
             case competitionHeaderTintChanged(hex: String?)
             // 글 · 댓글 등록 성공 · 밸런스 게임 투표(CONTENT_CREATED) → 어느 탭이든 부모가 AppTab까지 올려 알림 권한 안내를 정한다. (#333 · #543)
@@ -512,12 +512,13 @@ public struct CommunityDetailFeature: Sendable {
                 if let requestId {
                     Self.enqueue(.competitionAlertsResult(requestId: requestId, deviceEnabled: check.isEnabled), into: &state)
                 }
-                return .send(.delegate(.competitionAlertsChecked(check)))
+                return .send(.delegate(.deviceAlertsChecked(check, .competition)))
 
             case let .internal(.contentAlertsChecked(requestId, check)):
                 Self.enqueue(.contentAlertsResult(requestId: requestId, deviceEnabled: check.isEnabled), into: &state)
                 // 꺼짐 안내(로그인 동안 한 번, 대회와 같이 센다) · 토큰 등록은 대회 알림과 같은 경로로 AppTab이 맡는다(#466).
-                return .send(.delegate(.competitionAlertsChecked(check)))
+                // 안내 본문은 대회 마감이 아니라 새 소식으로 고른다(#564).
+                return .send(.delegate(.deviceAlertsChecked(check, .content)))
 
             case .delegate:
                 return .none
