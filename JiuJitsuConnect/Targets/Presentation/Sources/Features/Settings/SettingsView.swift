@@ -68,8 +68,8 @@ public struct SettingsView: View {
                         SettingsInteractiveRow(asset: Assets.Common.Icon.mailCheck, text: "마케팅 정보 수신 동의") {
                             store.send(.view(.marketingConsentButtonTapped))
                         }
-                        // 커뮤니티 이용 규칙(#331) — 로그인 여부와 상관없이 보인다. 문서 묶음이 끝나는 자리(이용 통계는 설정이라 그 아래)
-                        SettingsInteractiveRow(asset: Assets.Common.Icon.documents, text: "커뮤니티 이용 규칙") {
+                        // 커뮤니티 운영정책(#331) — 로그인 여부와 상관없이 보인다. 문서 묶음이 끝나는 자리(이용 통계는 설정이라 그 아래)
+                        SettingsInteractiveRow(asset: Assets.Common.Icon.documents, text: "커뮤니티 운영정책") {
                             store.send(.view(.communityGuidelinesButtonTapped))
                         }
                         // 이용 통계(#476) — 로그인 여부와 상관없이 보인다. 목록에서 바로 꺼지지 않게 한 단계 아래 화면에서 끈다.
