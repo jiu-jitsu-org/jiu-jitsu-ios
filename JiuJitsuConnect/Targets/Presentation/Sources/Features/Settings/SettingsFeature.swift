@@ -68,8 +68,6 @@ public struct SettingsFeature: Sendable {
         var withdrawalDeletionDate: Date?
         // 문의 메일을 여는 중(#331). 빠르게 두 번 눌러도 메일 화면·토스트가 한 번만 뜨게 한다.
         var isOpeningInquiry = false
-        // 알림 화면을 나간 뒤 MY가 대신 저장한 마케팅 정보 알림 동의 · 철회 결과(#355)
-        var marketingConsentNotice: MarketingConsentNotice?
 
         public init(authInfo: AuthInfo) {
             self.authInfo = authInfo
@@ -118,7 +116,6 @@ public struct SettingsFeature: Sendable {
             case confirmLogout
             case alertDismissed
             case toastButtonTapped(ToastState.Action)
-            case marketingConsentNoticeDismissed
         }
 
         public enum InternalAction: Sendable {
@@ -128,8 +125,6 @@ public struct SettingsFeature: Sendable {
             case inquiryOpenFinished(opened: Bool)
             case showToast(ToastState)
             case toastDismissed
-            // MY가 대신 저장한 동의 · 철회 결과를 이 화면이 맨 위일 때 대신 알린다(#355)
-            case showMarketingConsentNotice(MarketingConsentNotice)
         }
 
         public enum DelegateAction: Sendable {
@@ -361,29 +356,20 @@ public struct SettingsFeature: Sendable {
             case .view(.toastButtonTapped):
                 return .send(.internal(.toastDismissed))
 
-            case let .internal(.showMarketingConsentNotice(notice)):
-                state.marketingConsentNotice = notice
-                return .none
-
-            case .view(.marketingConsentNoticeDismissed):
-                state.marketingConsentNotice = nil
-                return .none
-
             case .destination(.dismiss):
                 // 알림 화면이 닫히면 그 화면의 디바운스·저장 요청도 함께 취소된다(뒤로가기·스와이프 모두).
                 // 아직 서버에 반영되지 않은 값이 있으면 설정보다 오래 사는 부모(MY)에게 저장을 넘긴다 — 설정도 MY 스택의
                 // 한 화면이라 곧바로 닫히면 여기서 돌던 저장이 함께 취소된다(#241).
                 // (dismiss는 자식 상태가 지워지기 전에 이 리듀서를 거치므로 마지막 값을 읽을 수 있다)
                 guard case let .notificationSetting(notification)? = state.destination else { return .none }
-                // 나가는 도중(스와이프) 저장 응답이 와 알림 화면이 동의 · 철회 결과를 세웠으면 화면과 함께 사라지지 않게 이어 띄운다(#355).
-                if let notice = notification.marketingConsentNotice {
-                    state.marketingConsentNotice = notice
-                }
-                guard let setting = notification.unsavedSetting else { return .none }
-                return .send(.delegate(.notificationSettingSaveRequested(
+                // 알림 화면이 띄운 동의 · 철회 결과 토스트가 떠 있었으면 화면과 함께 사라지지 않게 이어 띄운다(#355).
+                let consentToast: Effect<Action> = notification.marketingConsentNotice
+                    .map { .send(.internal(.showToast($0.toast))) } ?? .none
+                guard let setting = notification.unsavedSetting else { return consentToast }
+                return .merge(consentToast, .send(.delegate(.notificationSettingSaveRequested(
                     setting,
                     previousMarketingEnabled: notification.lastSavedSetting?.marketingEnabled
-                )))
+                ))))
 
             case .destination(.presented(.notificationSetting(.delegate(.competitionAlertTurnedOn)))):
                 return .send(.delegate(.competitionAlertTurnedOn))

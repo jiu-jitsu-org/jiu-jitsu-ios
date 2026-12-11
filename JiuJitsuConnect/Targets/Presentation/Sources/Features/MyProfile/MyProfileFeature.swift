@@ -77,8 +77,6 @@ public struct MyProfileFeature: Sendable {
         // 정지 중이라 닉네임 · 사진 바꾸기가 거절됨 → 이유 · 기간 · 이의 제기 안내(#550, #563)
         var suspensionAlert: AccountSanction?
         var isOpeningSuspensionMail = false
-        // 설정까지 닫은 뒤 대신 저장한 마케팅 정보 알림 동의 · 철회 결과(#355)
-        var marketingConsentNotice: MarketingConsentNotice?
 
         // 1:1 크롭 화면 풀스크린 커버
         @Presents var imageCropCover: ProfileImageCropFeature.State?
@@ -258,7 +256,6 @@ public struct MyProfileFeature: Sendable {
             case cameraAccessAlertDismissed
             case suspensionAlertMailTapped          // 정지 안내 알럿 → 메일로 문의(#563)
             case suspensionAlertDismissed
-            case marketingConsentNoticeDismissed
             case imagePickerCancelled               // 픽커 취소 (시스템 dismiss 포함)
             case profileImageEditButtonTapped       // 프로필 이미지 우측 하단 카메라 버튼 탭
             case communityActivityTapped            // 벨트 카드 아래 '커뮤니티 활동' 줄 탭 (#44)
@@ -1057,16 +1054,11 @@ public struct MyProfileFeature: Sendable {
                 return .none
 
             case let .internal(.marketingConsentProcessed(notice)):
-                // 설정 화면이 맨 위면 거기 띄운다 — MY 알럿은 위에 쌓인 설정 화면에 가려진다(QA A4-2와 같은 이유).
+                // 설정 화면이 맨 위면 거기 띄운다 — MY 토스트는 위에 쌓인 설정 화면에 가려진다(QA A4-2와 같은 이유).
                 if let id = state.path.ids.last, case .settings? = state.path[id: id] {
-                    return .send(.path(.element(id: id, action: .settings(.internal(.showMarketingConsentNotice(notice))))))
+                    return .send(.path(.element(id: id, action: .settings(.internal(.showToast(notice.toast))))))
                 }
-                state.marketingConsentNotice = notice
-                return .none
-
-            case .view(.marketingConsentNoticeDismissed):
-                state.marketingConsentNotice = nil
-                return .none
+                return .send(.internal(.showToast(notice.toast)))
 
             case .internal(.notificationSettingSaveFailed):
                 let toast = ToastState(message: "알림 설정을 저장하지 못했어요. 다시 시도해 주세요", status: .error)

@@ -17,15 +17,19 @@ public struct ToastState: Equatable, Identifiable, Sendable {
     public var status: Status
     public var button: ButtonItem?
     public var bottomPadding: CGFloat
+    /// 기본 시간 대신 떠 있을 시간. 날짜까지 읽어야 하는 처리 결과 안내 등 문장이 긴 토스트만 쓴다.
+    public var customDuration: Duration?
 
     public init(message: String,
                 status: Status = .info,
                 button: ButtonItem? = nil,
-                bottomPadding: CGFloat = 24) {
+                bottomPadding: CGFloat = 24,
+                duration: Duration? = nil) {
         self.message = message
         self.status = status
         self.button = button
         self.bottomPadding = bottomPadding
+        self.customDuration = duration
     }
 
     /// 왼쪽 아이콘.
@@ -65,6 +69,7 @@ public struct ToastState: Equatable, Identifiable, Sendable {
 
     /// 떠 있는 시간 — 웹과 같다. 버튼이 있으면 문구를 읽고 누를 시간이 필요해 더 오래 둔다.
     public var duration: Duration {
-        button == nil ? .seconds(2) : .seconds(5)
+        if let customDuration { return customDuration }
+        return button == nil ? .seconds(2) : .seconds(5)
     }
 }

@@ -113,17 +113,6 @@ public struct NotificationSettingView: View {
             onSwipe: { store.send(.internal(.toastDismissed)) },
             onButtonTapped: { store.send(.view(.toastButtonTapped($0))) }
         )
-        // 마케팅 정보 알림 수신 동의 · 철회 결과 통지(#355)
-        .appAlert(
-            isPresented: Binding(
-                get: { store.marketingConsentNotice != nil },
-                set: { if !$0 { store.send(.view(.marketingConsentNoticeDismissed)) } }
-            ),
-            configuration: MarketingConsentNotice.alertConfiguration(
-                store.marketingConsentNotice,
-                onConfirm: { store.send(.view(.marketingConsentNoticeDismissed)) }
-            )
-        )
         .navigationBarHidden(true)
         .ignoresSafeArea(edges: .bottom)
         .onAppear { store.send(.view(.onAppear)) }
