@@ -55,10 +55,7 @@ public struct LoginView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .presentationDragIndicator(.hidden)
                     .presentationDetents(
-                        [.height(calculateSheetHeight(
-                            rows: termsStore.state.rows.map(\.term),
-                            hasRecentLoginNotice: termsStore.state.recentOtherProvider != nil
-                        ))]
+                        [.height(calculateSheetHeight(rows: termsStore.state.rows.map(\.term)))]
                     )
                     .presentationBackground(
                         Color.component.bottomSheet.selected.container.background
@@ -147,10 +144,9 @@ public struct LoginView: View {
         .animation(.easeInOut(duration: 0.15), value: store.loadingProvider)
     }
 
-    private func calculateSheetHeight(rows: [TermItem], hasRecentLoginNotice: Bool) -> CGFloat {
+    private func calculateSheetHeight(rows: [TermItem]) -> CGFloat {
         // 기본 UI 높이 (핸들, 타이틀, 버튼, 여백 등)
-        let noticeHeight = hasRecentLoginNotice ? TermsAgreementView.recentLoginNoticeBlockHeight : 0
-        let baseHeight: CGFloat = 24 + 48 + noticeHeight + 16 + 16 + 8 + 52 + 8
+        let baseHeight: CGFloat = 24 + 48 + 16 + 16 + 8 + 52 + 8
         // 둘째 줄이 있는 항목(#563 마케팅)은 그만큼 높다
         let rowsHeight = rows.reduce(CGFloat(0)) { $0 + TermsAgreementView.rowHeight(for: $1) }
         // 항목 사이의 간격
