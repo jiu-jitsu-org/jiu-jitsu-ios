@@ -645,7 +645,9 @@ public struct AppTabFeature: Sendable {
 
             case let .internal(.sessionEvent(event)):
                 // 게스트 상태에서 들어온 잔여 이벤트는 무시한다(로그아웃 직후 등).
-                guard !state.authInfo.isGuest else { return .none }
+                // 로그아웃 중이면 정리는 로그아웃이 끝낸다. 로그아웃의 토큰 갱신에 합류한 다른 요청이 실패해
+                // 세션 만료를 방송해도, 직접 로그아웃한 사람에게 '만료' 알럿은 거짓 안내다(#561).
+                guard !state.authInfo.isGuest, !state.isLoggingOut else { return .none }
                 switch event {
                 case let .tokenRefreshed(accessToken, _):
                     // 네이티브 API가 갱신한 토큰을 웹뷰에도 동기화.

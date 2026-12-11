@@ -37,7 +37,8 @@ extension AuthEndpoint: Endpoint {
     var allowsAuthRetry: Bool { false }
 
     // 로그인/refresh는 토큰을 새로 받는 요청이라 기존(만료 가능) 토큰을 실으면 A0003으로 거부된다.
-    // logout은 기존 동작(헤더 주입)을 유지한다.
+    // logout은 기존 동작(헤더 주입)을 유지한다. 만료(A0003) 때의 갱신 · 재요청은 새 토큰으로 본문을 다시 만들어야 해서
+    // 공통 재시도가 아니라 `AuthRepositoryImpl.serverLogout`이 한다(#561).
     var requiresAuth: Bool {
         switch self {
         case .serverLogin, .refresh:
