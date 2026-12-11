@@ -189,19 +189,24 @@ public final class AuthRepositoryImpl: NSObject, AuthRepository, ASAuthorization
     
     public func serverLogout(fcmToken: String?) async throws -> Bool {
         do {
-            guard let accessToken = tokenStorage.getAccessToken(),
-                  let refreshToken = tokenStorage.getRefreshToken() else {
+            guard let requestDTO = makeLogoutRequest(fcmToken: fcmToken) else {
                 return false
             }
-            
-            let requestDTO = LogoutRequestDTO(
-                accessToken: accessToken,
-                refreshToken: refreshToken,
-                fcmToken: fcmToken
-            )
-            let endpoint = AuthEndpoint.serverLogout(requestDTO)
-            let responseDTO: SuccessResponseDTO = try await networkService.request(endpoint: endpoint)
-            
+
+            let responseDTO: SuccessResponseDTO
+            do {
+                responseDTO = try await networkService.request(endpoint: AuthEndpoint.serverLogout(requestDTO))
+            } catch let error as NetworkError where error.isExpiredAccessToken {
+                // 접근 토큰이 만료되면 서버가 로그아웃 처리 전에 막는다(#561). 공통 재시도는 옛 토큰 본문을 다시 보내
+                // 갱신으로 받은 새 refresh 토큰이 서버에 살아 남고, 갱신 실패 때 '로그인 만료'를 방송하므로 쓰지 않는다.
+                // 갱신 실패는 그대로 던져 호출부가 로컬 로그아웃으로 끝낸다(refreshSession은 방송하지 않음).
+                try await networkService.refreshSession()
+                guard let renewedDTO = makeLogoutRequest(fcmToken: fcmToken) else {
+                    return false
+                }
+                responseDTO = try await networkService.request(endpoint: AuthEndpoint.serverLogout(renewedDTO))
+            }
+
             if responseDTO.success {
                 tokenStorage.clear()
             }
@@ -431,7 +436,24 @@ public final class AuthRepositoryImpl: NSObject, AuthRepository, ASAuthorization
             snsProvider: .google
         )
     }
-    
+
+    /// 지금 저장된 토큰으로 로그아웃 본문을 만든다. 갱신 뒤 다시 부르면 새 토큰이 실린다.
+    nonisolated private func makeLogoutRequest(fcmToken: String?) -> LogoutRequestDTO? {
+        guard let accessToken = tokenStorage.getAccessToken(),
+              let refreshToken = tokenStorage.getRefreshToken() else {
+            return nil
+        }
+        return LogoutRequestDTO(accessToken: accessToken, refreshToken: refreshToken, fcmToken: fcmToken)
+    }
+
+}
+
+private extension NetworkError {
+    /// 서버 필터가 만료된 접근 토큰을 거절한 응답(403 A0003). NetworkService 인터셉터의 판정과 같다.
+    var isExpiredAccessToken: Bool {
+        guard case let .statusCodeError(statusCode, response) = self else { return false }
+        return statusCode == 403 && response?.code == APIErrorCode.expiredToken.rawValue
+    }
 }
 
 // MARK: - ApplePresentationContext
