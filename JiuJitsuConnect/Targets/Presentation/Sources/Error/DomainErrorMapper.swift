@@ -53,8 +53,13 @@ public struct DomainErrorMapper {
             return .toast("잠시 문제가 생겼어요. 다시 시도해 주세요")
 
         case .accountSuspended:
-            // 막히는 동작마다 문구를 따로 두는 게 맞다(프로필은 SuspensionNotice). 여기는 그걸 놓쳤을 때의 폴백.
+            // 막히는 동작마다 문구를 따로 두는 게 맞다(프로필은 SanctionNotice 알럿). 여기는 그걸 놓쳤을 때의 폴백.
             return .toast("이용이 제한된 계정이에요")
+
+        case .accountBanned:
+            // 영구 정지는 로그인 화면 · 앱 시작 · 탭(세션 이벤트)이 차단 알럿을 띄운다(#563).
+            // 같은 거절로 실패한 개별 요청이 토스트를 또 띄우면 알럿 위에 겹치므로 안내하지 않는다.
+            return .none
 
         // 개발자 확인용 에러는 일반 메시지로 통일
         case .dataParsingFailed, .cannotFindRootViewController, .dependencyNotFound, .missingProfileData, .unknown:
@@ -96,6 +101,8 @@ extension DomainErrorMapper {
             return AuthFailureNotice(message: Self.retryMessage, code: shown)
         case .accountSuspended:
             return AuthFailureNotice(message: "이용이 제한된 계정이에요", code: APIErrorCode.accountSuspended.rawValue)
+        case .accountBanned:
+            return AuthFailureNotice(message: SanctionNotice.banTitle, code: APIErrorCode.accountPermanentlyBanned.rawValue)
         case .networkUnavailable, .timeout, .accountProblem, .permissionRequired,
              .dataParsingFailed, .cannotFindRootViewController, .dependencyNotFound, .missingProfileData, .unknown:
             switch toDisplayError(from: error) {

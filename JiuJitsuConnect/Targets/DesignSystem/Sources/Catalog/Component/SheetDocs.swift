@@ -174,7 +174,7 @@ struct TermsRowDoc: View {
                 CatalogPlate {
                     VStack(spacing: 4) {
                         row(index: 0, title: "서비스 이용약관", type: "(필수)", typeColor: Color.component.bottomSheet.selected.listItem.labelRequired)
-                        row(index: 1, title: "마케팅 정보 수신", type: "(선택)", typeColor: Color.component.bottomSheet.selected.listItem.labelOptional)
+                        row(index: 1, title: "마케팅 정보 알림 받기", type: "(선택)", typeColor: Color.component.bottomSheet.selected.listItem.labelOptional)
                     }
                 }
             }

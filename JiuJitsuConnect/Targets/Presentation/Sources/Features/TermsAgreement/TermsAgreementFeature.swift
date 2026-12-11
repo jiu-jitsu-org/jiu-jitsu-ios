@@ -56,11 +56,17 @@ public struct TermsAgreementFeature: Sendable {
             rows.first { $0.term.type == .optional }?.isChecked ?? false
         }
 
+        // 문구 · 순서는 출시 약관(#563 P0-5)과 같게 둔다. 마케팅 항목 이름은 문서 이름 「마케팅 정보 알림 수신 동의」에 맞춘다(12/10).
         private static let fixedTerms: [TermItem] = [
-            .init(title: "서비스 이용약관 동의",   type: .required, contentURL: TermsURL.serviceTerms),
-            .init(title: "개인정보 처리방침 동의",  type: .required, contentURL: TermsURL.privacyPolicy),
-            .init(title: "만 14세 이상이에요",      type: .required),
-            .init(title: "마케팅 정보 수신",         type: .optional, contentURL: TermsURL.marketingConsent)
+            .init(title: "만 14세 이상이에요", type: .required),
+            .init(title: "서비스 이용약관에 동의해요", type: .required, contentURL: TermsURL.serviceTerms),
+            .init(title: "개인정보 수집·이용 안내를 확인했어요", type: .required, contentURL: TermsURL.privacyPolicy),
+            .init(
+                title: "마케팅 정보 알림 받기",
+                type: .optional,
+                contentURL: TermsURL.marketingConsent,
+                note: "(광고성 정보 수신 동의)"
+            )
         ]
 
         public init(recentOtherProvider: SNSProvider? = nil) {

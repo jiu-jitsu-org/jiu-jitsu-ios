@@ -14,6 +14,10 @@ public struct NoticeSetting: Equatable, Sendable {
     public let competitionEnabled: Bool
     /// 밸런스 게임 결과 알림(#511). 커뮤니티 활동 알림과 따로 켜고 끈다.
     public let balanceResultEnabled: Bool
+    /// 마케팅 정보 알림 수신 동의 · 철회를 서버가 처리한 때(#355). 바뀔 때만 갱신돼 반대쪽엔 예전 값이 남는다.
+    /// 처리 결과 안내에만 쓰는 기록이라 설정 값 비교(`==`)에서는 뺀다 — 화면 값으로 만든 설정엔 일시가 없다.
+    public let marketingAgreedAt: Date?
+    public let marketingWithdrawnAt: Date?
 
     public init(
         securityEnabled: Bool,
@@ -21,7 +25,9 @@ public struct NoticeSetting: Equatable, Sendable {
         communityEnabled: Bool,
         marketingEnabled: Bool,
         competitionEnabled: Bool,
-        balanceResultEnabled: Bool
+        balanceResultEnabled: Bool,
+        marketingAgreedAt: Date? = nil,
+        marketingWithdrawnAt: Date? = nil
     ) {
         self.securityEnabled = securityEnabled
         self.serviceEnabled = serviceEnabled
@@ -29,6 +35,17 @@ public struct NoticeSetting: Equatable, Sendable {
         self.marketingEnabled = marketingEnabled
         self.competitionEnabled = competitionEnabled
         self.balanceResultEnabled = balanceResultEnabled
+        self.marketingAgreedAt = marketingAgreedAt
+        self.marketingWithdrawnAt = marketingWithdrawnAt
+    }
+
+    public static func == (lhs: NoticeSetting, rhs: NoticeSetting) -> Bool {
+        lhs.securityEnabled == rhs.securityEnabled
+            && lhs.serviceEnabled == rhs.serviceEnabled
+            && lhs.communityEnabled == rhs.communityEnabled
+            && lhs.marketingEnabled == rhs.marketingEnabled
+            && lhs.competitionEnabled == rhs.competitionEnabled
+            && lhs.balanceResultEnabled == rhs.balanceResultEnabled
     }
 }
 

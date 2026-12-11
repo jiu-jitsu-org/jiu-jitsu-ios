@@ -111,6 +111,8 @@ public struct NicknameSettingFeature: Sendable {
         public enum DelegateAction: Sendable {
             case signupSuccessful(info: AuthInfo)
             case signupFailed(message: String)
+            /// 이미 가입된 계정으로 가입을 다시 보냈는데 영구 정지라 거절됨(U0018, #563) — 부모가 차단 안내를 띄운다.
+            case signupBlockedByBan(AccountSanction)
             /// 약관·닉네임에 시간이 걸려 임시 토큰이 만료됨 — 가입을 이어갈 수 없어 로그인부터 다시 해야 한다.
             case signupSessionExpired
             /// 가입 중 닫기 → 그만두기(#368). 받은 쪽이 가입 단계를 비우고 로그인 전 화면으로 돌린다.
@@ -119,8 +121,8 @@ public struct NicknameSettingFeature: Sendable {
             case signupMayHaveCompleted
             case didUpdateNickname(String)  // 닉네임 수정 저장 완료 — 부모가 화면을 닫고 프로필 반영
             /// 정지 · 영구 차단이라 서버가 닉네임 바꾸기를 거절함(403 U0017, #550). 다시 눌러도 같으니
-            /// 부모가 화면을 닫고(닉네임은 그대로) 이유와 끝나는 때를 안내한다. `until`이 nil이면 영구 차단.
-            case nicknameChangeBlockedBySuspension(until: Date?)
+            /// 부모가 화면을 닫고(닉네임은 그대로) 이유 · 끝나는 때 · 이의 제기를 안내한다(#563).
+            case nicknameChangeBlockedBySuspension(AccountSanction)
             case cancel
         }
     }
@@ -214,10 +216,14 @@ public struct NicknameSettingFeature: Sendable {
                             return .none
                         }
                         
+                        // 이 모드는 약관 시트에서 필수 항목(만 14세 · 이용약관 · 개인정보)을 모두 체크해야 들어온다(#563 P0-4).
                         let info = SignupInfo(
                             tempToken: tempToken,
                             nickname: state.nickname,
-                            isMarketingAgreed: isMarketingAgreed
+                            isMarketingAgreed: isMarketingAgreed,
+                            termsVersion: TermsVersion.termsOfService,
+                            privacyPolicyVersion: TermsVersion.privacyPolicy,
+                            isAgeConfirmed: true
                         )
                         // 결과가 올 때까지 CTA를 막아 연타로 가입이 두 번 나가지 않게 한다.
                         state.isCtaButtonEnabled = false
@@ -426,6 +432,10 @@ public struct NicknameSettingFeature: Sendable {
 
     /// 가입 실패를 알리고, 오류 코드는 문의 메일용으로 남긴다(#379).
     private func signupFailed(_ error: DomainError) -> Effect<Action> {
+        if case let .accountBanned(sanction) = error {
+            analyticsClient.logErrorShown(error)
+            return .send(.delegate(.signupBlockedByBan(sanction)))
+        }
         analyticsClient.logErrorShown(error)
         guard let notice = DomainErrorMapper.authFailure(from: error) else { return .none }
         if let code = notice.code {
@@ -436,10 +446,10 @@ public struct NicknameSettingFeature: Sendable {
 
     /// 수정 모드는 화면을 닫지 않고 그 자리에서 원인을 안내한다(정책 2.3).
     private func handleEditError(state: inout State, error: Error) -> Effect<Action> {
-        if case let .accountSuspended(until) = error as? DomainError {
+        if case let .accountSuspended(sanction) = error as? DomainError {
             analyticsClient.logErrorShown(error)
             state.isKeyboardVisible = false
-            return .send(.delegate(.nicknameChangeBlockedBySuspension(until: until)))
+            return .send(.delegate(.nicknameChangeBlockedBySuspension(sanction)))
         }
         if case let .apiError(code, _) = error as? DomainError {
             switch code {

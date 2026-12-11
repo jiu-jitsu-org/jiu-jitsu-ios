@@ -177,13 +177,13 @@ extension AppFeature {
 
             // MARK: session_restore
 
-            case let .destination(.presented(.splash(.internal(.autoLoginFinished(authInfo, isSessionExpired))))):
+            case let .destination(.presented(.splash(.internal(.autoLoginFinished(authInfo, isSessionExpired, ban))))):
                 if let authInfo {
                     log(.sessionRestore(.restored))
                     updateLoginMethod()
                     updateMember(authInfo.userInfo, state: &state)
                 } else {
-                    log(.sessionRestore(isSessionExpired ? .fail : .guest))
+                    log(.sessionRestore(isSessionExpired || ban != nil ? .fail : .guest))
                     // GA는 회원 ID · 속성을 실행 사이에 기억한다. 지난 실행이 로그인 채로 끝났으면 여기서 지운다.
                     clearMemberProperties(&state)
                 }

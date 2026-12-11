@@ -22,6 +22,7 @@ struct TermsAgreementRowView: View {
             typeTextColor: typeTextColor,
             followingIconColor: followingIconColor,
             showsSeeDetails: store.term.contentURL != nil,
+            note: store.term.note,
             onCheckTapped: { store.send(.checkTapped) },
             onSeeDetailsTapped: { store.send(.seeDetailsTapped) }
         )

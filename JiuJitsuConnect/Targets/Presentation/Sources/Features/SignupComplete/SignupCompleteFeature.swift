@@ -16,13 +16,20 @@ public struct SignupCompleteFeature: Sendable {
     public struct State: Equatable, Sendable {
         // MARK: - Passed Data
         let authInfo: AuthInfo
+        /// 가입 때 마케팅 정보 알림 수신에 동의했으면 그 날짜 — 처리 결과를 한 줄로 알린다(#355). 동의하지 않았으면 nil.
+        let marketingAgreedOn: Date?
         
         // MARK: - View State
         // 중앙 컨텐츠 그룹의 애니메이션을 제어하기 위한 상태
         var isContentVisible: Bool = false
         
-        public init(authInfo: AuthInfo) {
+        public init(authInfo: AuthInfo, marketingAgreedOn: Date? = nil) {
             self.authInfo = authInfo
+            self.marketingAgreedOn = marketingAgreedOn
+        }
+
+        var marketingConsentText: String? {
+            marketingAgreedOn.map { MarketingConsentNotice.agreed(on: $0).message }
         }
     }
     

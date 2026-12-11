@@ -47,6 +47,8 @@ public struct NotificationSettingFeature: Sendable {
         var isBalanceResultTouched = false
 
         var toast: ToastState?
+        // 마케팅 정보 알림 수신 동의 · 철회를 서버가 처리했다는 안내(#355, 정보통신망법 결과 통지).
+        var marketingConsentNotice: MarketingConsentNotice?
 
         // 기기 알림 권한(#333). 서버 알림 설정은 기본으로 켜져 있어, 기기 알림이 꺼진 사람은 켜져 있는데도 알림을 못 받는다.
         // 읽기 전(nil)과 허용이면 배너를 숨긴다.
@@ -107,6 +109,7 @@ public struct NotificationSettingFeature: Sendable {
             case competitionAlertToggled(Bool)
             case balanceResultNotificationToggled(Bool)
             case toastButtonTapped(ToastState.Action)
+            case marketingConsentNoticeDismissed
         }
 
         public enum InternalAction: Sendable {
@@ -136,6 +139,7 @@ public struct NotificationSettingFeature: Sendable {
     @Dependency(\.userClient) var userClient
     @Dependency(\.openURL) var openURL
     @Dependency(\.analyticsClient) var analyticsClient
+    @Dependency(\.date) var date
 
     public var body: some ReducerOf<Self> {
         Reduce { state, action in
@@ -304,6 +308,14 @@ public struct NotificationSettingFeature: Sendable {
                 }
                 // 이 화면에서 건드린 값은 같아도 보내므로(I-1), 저장 전 값이 꺼짐이었는지 따로 본다.
                 let wasCompetitionAlertOff = state.lastSavedSetting?.competitionEnabled != true
+                // 마케팅 정보 알림 동의 값이 실제로 바뀌었을 때만 처리 결과를 알린다(#355). 디바운스가 앞 요청을 취소해
+                // 빠르게 껐다 켜도 마지막 저장 한 번만 오고, 결국 원래 값이면 처리된 게 없어 알리지 않는다.
+                // 날짜는 서버 처리 일시. 응답에 없으면 저장 성공 시각.
+                if let notice = MarketingConsentNotice.processed(
+                    from: state.lastSavedSetting?.marketingEnabled, to: setting, now: date.now
+                ) {
+                    state.marketingConsentNotice = notice
+                }
                 state.lastSavedSetting = setting
                 // 관심 대회 알림을 꺼짐 → 켜짐으로 저장했으면, 기기 알림이 꺼져 있을 때
                 // 알림이 오지 않으니 웹의 '알림 받기'와 같은 안내를 부모가 띄운다.
@@ -338,6 +350,10 @@ public struct NotificationSettingFeature: Sendable {
                 return .cancel(id: CancelID.toast)
 
             case .delegate:
+                return .none
+
+            case .view(.marketingConsentNoticeDismissed):
+                state.marketingConsentNotice = nil
                 return .none
 
             case .view(.toastButtonTapped):
@@ -387,5 +403,46 @@ private extension NotificationSettingFeature.State {
         isMarketingNotificationEnabled = setting.marketingEnabled
         isCompetitionAlertEnabled = setting.competitionEnabled
         isBalanceResultNotificationEnabled = setting.balanceResultEnabled
+    }
+}
+
+/// 마케팅 정보 알림 수신 동의 · 철회 결과 통지(#355). 전송자 · 처리 날짜 · 처리 내용을 알린다.
+/// 가입 완료 화면도 같은 문구를 쓴다.
+public enum MarketingConsentNotice: Equatable, Sendable {
+    case agreed(on: Date)
+    case withdrawn(on: Date)
+
+    var title: String {
+        switch self {
+        case .agreed: "수신 동의 안내"
+        case .withdrawn: "수신 동의 철회 안내"
+        }
+    }
+
+    var message: String {
+        switch self {
+        case let .agreed(date):
+            "OSS 마케팅 정보 알림 수신에 동의했어요 (\(SeoulDateText.dotted(date)))"
+        case let .withdrawn(date):
+            "OSS 마케팅 정보 알림 수신 동의를 철회했어요 (\(SeoulDateText.dotted(date)))"
+        }
+    }
+
+    /// 저장한 응답(서버 처리 일시)으로 만든다. `previous`와 값이 같으면 처리된 게 없어 nil.
+    static func processed(from previous: Bool?, to saved: NoticeSetting, now: Date) -> Self? {
+        guard let previous, previous != saved.marketingEnabled else { return nil }
+        return saved.marketingEnabled
+            ? .agreed(on: saved.marketingAgreedAt ?? now)
+            : .withdrawn(on: saved.marketingWithdrawnAt ?? now)
+    }
+
+    /// 알림 설정 · 설정 · MY가 같은 알럿을 쓴다.
+    static func alertConfiguration(_ notice: Self?, onConfirm: @escaping () -> Void) -> AppAlertConfiguration {
+        AppAlertConfiguration(
+            title: notice?.title ?? "",
+            message: notice?.message,
+            primaryButton: .init(title: "확인", style: .primary, action: onConfirm),
+            secondaryButton: nil
+        )
     }
 }

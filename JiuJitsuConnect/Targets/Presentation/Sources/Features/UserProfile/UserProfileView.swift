@@ -73,6 +73,18 @@ public struct UserProfileView: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
         .onAppear { store.send(.view(.onAppear)) }
+        // 정지 중 신고 거절(#563 P0-8)
+        .appAlert(
+            isPresented: Binding(
+                get: { store.suspensionAlert != nil },
+                set: { if !$0 { store.send(.view(.suspensionAlertDismissed)) } }
+            ),
+            configuration: SanctionNotice.suspensionAlertConfiguration(
+                store.suspensionAlert ?? AccountSanction(),
+                onMail: { store.send(.view(.suspensionAlertMailTapped)) },
+                onClose: { store.send(.view(.suspensionAlertDismissed)) }
+            )
+        )
         .appAlert(
             isPresented: Binding(
                 get: { store.isNotFoundAlertPresented },

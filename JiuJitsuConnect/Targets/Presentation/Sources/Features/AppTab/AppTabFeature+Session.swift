@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import Foundation
 import DesignSystem
 import Domain
 
@@ -16,13 +17,16 @@ enum SessionExpiryNotice {
     static let message = "\(title). \(body)"
 }
 
-/// 탈퇴 · 로그아웃 · 계정 복구가 끝났다는 안내(#385). 설정의 탈퇴 확인 알럿과 같은 사실(30일 · 다시 로그인하면 취소)을 말한다.
+/// 탈퇴 · 로그아웃 · 계정 복구가 끝났다는 안내(#385). 문구는 출시 약관(#563 P0-6)과 같게 둔다.
 enum AccountNotice {
-    static let withdrawalTitle = "탈퇴 신청이 끝났어요"
-    static let withdrawalBody = "30일 뒤 계정이 삭제돼요. 그 전에 같은 계정으로 로그인하면 탈퇴가 취소돼요."
+    static let withdrawalTitle = "탈퇴가 신청됐어요"
+    /// 탈퇴 확인 화면에 보인 삭제일을 그대로 말한다.
+    static func withdrawalBody(deletionDate: Date) -> String {
+        "\(SeoulDateText.fullDate(deletionDate))에 계정이 삭제돼요. 그 전에 다시 로그인하면 탈퇴가 취소돼요."
+    }
     // 토스트마다 새 id가 필요해 매번 만든다.
     static var loggedOutToast: ToastState { ToastState(message: "로그아웃했어요", status: .success) }
-    static var restoredToast: ToastState { ToastState(message: "탈퇴를 취소하고 계정을 되살렸어요", status: .success) }
+    static var restoredToast: ToastState { ToastState(message: "탈퇴 신청이 취소됐어요. 다시 만나서 반가워요!", status: .success) }
 }
 
 extension AppTabFeature {
@@ -30,6 +34,29 @@ extension AppTabFeature {
         case loginTapped
         case closeTapped
         case dismissed
+    }
+
+    public enum BanAlertAction: Sendable {
+        case mailTapped
+        case closeTapped
+    }
+
+    /// 영구 정지 차단 안내(#563). 공통 알럿은 어느 버튼이든 누르면 닫혀, [메일 보내기] 뒤에도 `closeTapped`가 온다.
+    func reduceBanAlert(_ action: BanAlertAction, into state: inout State) -> Effect<Action> {
+        switch action {
+        case .mailTapped:
+            guard !state.isOpeningBanMail else { return .none }
+            state.isOpeningBanMail = true
+            let provider = authClient.lastLoginProvider()
+            return .run { [openURL] send in
+                let opened = await SanctionNotice.openAppealMail(.ban(provider: provider), openURL: openURL)
+                await send(.internal(.banMailOpenFinished(opened: opened)))
+            }
+        case .closeTapped:
+            state.banAlert = nil
+            // 그사이 웹이 로그인을 요청했으면 그 행위를 버리게 한다(만료 안내를 닫을 때와 같음).
+            return Self.cancelPendingWebLogin(&state)
+        }
     }
 
     /// 어떤 소셜로 가입했는지 떠올리다 다른 버튼으로 새 계정을 만들지 않게, 만료됐다고 알리고 바로 로그인 창을 연다.
@@ -45,8 +72,9 @@ extension AppTabFeature {
     }
 
     /// 탈퇴 성공 — 게스트로 바꾸고 로컬 세션을 정리한 뒤 탈퇴 안내를 띄운다(#385).
-    func finishWithdrawal(_ state: inout State) -> Effect<Action> {
+    func finishWithdrawal(_ state: inout State, deletionDate: Date) -> Effect<Action> {
         Self.resetToGuest(&state)
+        state.withdrawalDeletionDate = deletionDate
         return .merge(
             Self.broadcastLoggedOut(),
             // 다음 실행엔 로그인 화면부터(#526).
@@ -63,6 +91,26 @@ extension AppTabFeature {
                 await Self.discardDeviceFCMToken(firebaseClient, context: "withdrawal")
                 await send(.internal(.withdrawalCleanupFinished))
             }
+        )
+    }
+
+    /// 서버가 이 계정의 토큰을 더는 받지 않음(refresh 만료 · 영구 정지, #563) — 로컬 토큰만 정리하고 게스트로 전환한다.
+    /// 서버에 토큰 연결을 지워 달라고 할 수 없으니, 이전 계정 푸시가 오지 않게 기기 토큰을 폐기한다(#269).
+    /// 어떤 안내를 띄울지는 부르는 쪽이 정한다.
+    func endExpiredSession(_ state: inout State) -> Effect<Action> {
+        state.isRefreshingWebToken = false
+        Self.resetToGuest(&state)
+        return .merge(
+            .run { [authClient, firebaseClient] _ in
+                await authClient.signOut()
+                await WebSessionCookie.clear()
+                await Self.discardDeviceFCMToken(firebaseClient, context: "session expiry")
+            },
+            .cancel(id: CancelID.notificationPermission),
+            .cancel(id: CancelID.deviceTokenSync),
+            .cancel(id: CancelID.webTokenRefresh),
+            .send(.home(.session(.sessionExpired))),
+            .send(.competition(.session(.sessionExpired)))
         )
     }
 

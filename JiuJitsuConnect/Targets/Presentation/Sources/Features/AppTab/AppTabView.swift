@@ -194,6 +194,10 @@ public struct AppTabView: View {
                 configuration: sessionExpiredAlertConfiguration
             )
             .appAlert(
+                isPresented: banAlertBinding(isInCover: true),
+                configuration: banAlertConfiguration
+            )
+            .appAlert(
                 isPresented: withdrawalNoticeBinding(isInCover: true),
                 configuration: withdrawalNoticeConfiguration
             )
@@ -215,6 +219,10 @@ public struct AppTabView: View {
         .appAlert(
             isPresented: sessionExpiredAlertBinding(isInCover: false),
             configuration: sessionExpiredAlertConfiguration
+        )
+        .appAlert(
+            isPresented: banAlertBinding(isInCover: false),
+            configuration: banAlertConfiguration
         )
         .appAlert(
             isPresented: withdrawalNoticeBinding(isInCover: false),
@@ -335,6 +343,22 @@ public struct AppTabView: View {
         Binding(
             get: { store.isSessionExpiredAlertPresented && (store.home.detailCover != nil) == isInCover },
             set: { if !$0 { store.send(.view(.sessionExpiredAlert(.dismissed))) } }
+        )
+    }
+
+    // 영구 정지 차단 안내(#563)도 맨 위 한 곳에만 그린다.
+    private func banAlertBinding(isInCover: Bool) -> Binding<Bool> {
+        Binding(
+            get: { store.banAlert != nil && (store.home.detailCover != nil) == isInCover },
+            set: { if !$0 { store.send(.view(.banAlert(.closeTapped))) } }
+        )
+    }
+
+    private var banAlertConfiguration: AppAlertConfiguration {
+        SanctionNotice.banAlertConfiguration(
+            store.banAlert ?? AccountSanction(),
+            onMail: { store.send(.view(.banAlert(.mailTapped))) },
+            onClose: { store.send(.view(.banAlert(.closeTapped))) }
         )
     }
 
@@ -697,7 +721,9 @@ extension AppTabView {
     fileprivate var withdrawalNoticeConfiguration: AppAlertConfiguration {
         AppAlertConfiguration(
             title: AccountNotice.withdrawalTitle,
-            message: AccountNotice.withdrawalBody,
+            message: AccountNotice.withdrawalBody(
+                deletionDate: store.withdrawalDeletionDate ?? SeoulDateText.adding(days: WithdrawalFeature.gracePeriodDays, to: .now)
+            ),
             primaryButton: .init(
                 title: "확인",
                 style: .primary,
