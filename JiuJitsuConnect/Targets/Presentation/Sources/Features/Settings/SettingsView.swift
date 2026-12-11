@@ -141,17 +141,6 @@ public struct SettingsView: View {
         .ignoresSafeArea(edges: .bottom)
         // 로그아웃도 끝날 때까지 같은 덮개로 막는다(QA A4-3) — 누른 뒤 반응이 없어 다시 누르거나 탈퇴를 누르지 않게.
         .withdrawalGuard(isWithdrawing: store.isWithdrawing || store.isLoggingOut)
-        // 알림 화면을 나간 뒤 대신 저장한 마케팅 정보 알림 동의 · 철회 결과(#355)
-        .appAlert(
-            isPresented: Binding(
-                get: { store.marketingConsentNotice != nil },
-                set: { if !$0 { store.send(.view(.marketingConsentNoticeDismissed)) } }
-            ),
-            configuration: MarketingConsentNotice.alertConfiguration(
-                store.marketingConsentNotice,
-                onConfirm: { store.send(.view(.marketingConsentNoticeDismissed)) }
-            )
-        )
         .navigationDestination(
             item: $store.scope(
                 state: \.destination?.notificationSetting,

@@ -47,7 +47,8 @@ public struct NotificationSettingFeature: Sendable {
         var isBalanceResultTouched = false
 
         var toast: ToastState?
-        // 마케팅 정보 알림 수신 동의 · 철회를 서버가 처리했다는 안내(#355, 정보통신망법 결과 통지).
+        // 마케팅 정보 알림 수신 동의 · 철회 결과 토스트를 띄우는 중(#355). 토스트가 떠 있는 동안 화면을 나가면
+        // 설정 화면이 이어서 띄운다 — 화면과 함께 사라지면 결과 통지를 못 본다.
         var marketingConsentNotice: MarketingConsentNotice?
 
         // 기기 알림 권한(#333). 서버 알림 설정은 기본으로 켜져 있어, 기기 알림이 꺼진 사람은 켜져 있는데도 알림을 못 받는다.
@@ -109,7 +110,6 @@ public struct NotificationSettingFeature: Sendable {
             case competitionAlertToggled(Bool)
             case balanceResultNotificationToggled(Bool)
             case toastButtonTapped(ToastState.Action)
-            case marketingConsentNoticeDismissed
         }
 
         public enum InternalAction: Sendable {
@@ -311,16 +311,19 @@ public struct NotificationSettingFeature: Sendable {
                 // 마케팅 정보 알림 동의 값이 실제로 바뀌었을 때만 처리 결과를 알린다(#355). 디바운스가 앞 요청을 취소해
                 // 빠르게 껐다 켜도 마지막 저장 한 번만 오고, 결국 원래 값이면 처리된 게 없어 알리지 않는다.
                 // 날짜는 서버 처리 일시. 응답에 없으면 저장 성공 시각.
+                // 알럿은 토글하는 흐름을 막아 토스트로 알린다.
+                var consentToast: Effect<Action> = .none
                 if let notice = MarketingConsentNotice.processed(
                     from: state.lastSavedSetting?.marketingEnabled, to: setting, now: date.now
                 ) {
                     state.marketingConsentNotice = notice
+                    consentToast = .send(.internal(.showToast(notice.toast)))
                 }
                 state.lastSavedSetting = setting
                 // 관심 대회 알림을 꺼짐 → 켜짐으로 저장했으면, 기기 알림이 꺼져 있을 때
                 // 알림이 오지 않으니 웹의 '알림 받기'와 같은 안내를 부모가 띄운다.
-                guard update.competitionEnabled == true, setting.competitionEnabled, wasCompetitionAlertOff else { return .none }
-                return .send(.delegate(.competitionAlertTurnedOn))
+                guard update.competitionEnabled == true, setting.competitionEnabled, wasCompetitionAlertOff else { return consentToast }
+                return .merge(consentToast, .send(.delegate(.competitionAlertTurnedOn)))
 
             case let .internal(.updateSettingResponse(_, .failure(error))):
                 state.isSaving = false
@@ -338,6 +341,10 @@ public struct NotificationSettingFeature: Sendable {
             // MARK: - Toast Actions
 
             case let .internal(.showToast(toastState)):
+                // 다른 토스트가 동의 · 철회 결과 토스트를 덮었으면 결과 토스트는 끝난 것으로 본다(나갈 때 이어 띄우지 않게).
+                if toastState.message != state.marketingConsentNotice?.message {
+                    state.marketingConsentNotice = nil
+                }
                 state.toast = toastState
                 return .run { send in
                     try await self.clock.sleep(for: toastState.duration)
@@ -347,13 +354,10 @@ public struct NotificationSettingFeature: Sendable {
 
             case .internal(.toastDismissed):
                 state.toast = nil
+                state.marketingConsentNotice = nil
                 return .cancel(id: CancelID.toast)
 
             case .delegate:
-                return .none
-
-            case .view(.marketingConsentNoticeDismissed):
-                state.marketingConsentNotice = nil
                 return .none
 
             case .view(.toastButtonTapped):
@@ -406,18 +410,11 @@ private extension NotificationSettingFeature.State {
     }
 }
 
-/// 마케팅 정보 알림 수신 동의 · 철회 결과 통지(#355). 전송자 · 처리 날짜 · 처리 내용을 알린다.
+/// 마케팅 정보 알림 수신 동의 · 철회 결과 통지(#355). 전송자 · 처리 날짜 · 처리 내용을 토스트로 알린다.
 /// 가입 완료 화면도 같은 문구를 쓴다.
 public enum MarketingConsentNotice: Equatable, Sendable {
     case agreed(on: Date)
     case withdrawn(on: Date)
-
-    var title: String {
-        switch self {
-        case .agreed: "수신 동의 안내"
-        case .withdrawn: "수신 동의 철회 안내"
-        }
-    }
 
     var message: String {
         switch self {
@@ -436,13 +433,8 @@ public enum MarketingConsentNotice: Equatable, Sendable {
             : .withdrawn(on: saved.marketingWithdrawnAt ?? now)
     }
 
-    /// 알림 설정 · 설정 · MY가 같은 알럿을 쓴다.
-    static func alertConfiguration(_ notice: Self?, onConfirm: @escaping () -> Void) -> AppAlertConfiguration {
-        AppAlertConfiguration(
-            title: notice?.title ?? "",
-            message: notice?.message,
-            primaryButton: .init(title: "확인", style: .primary, action: onConfirm),
-            secondaryButton: nil
-        )
+    /// 처리 결과 토스트. 날짜까지 읽게 기본보다 오래 둔다. 토스트마다 새 id가 필요해 매번 만든다.
+    var toast: ToastState {
+        ToastState(message: message, status: .success, duration: .seconds(4))
     }
 }
