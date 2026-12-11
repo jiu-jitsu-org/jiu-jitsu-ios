@@ -270,9 +270,13 @@ public final class AuthRepositoryImpl: NSObject, AuthRepository, ASAuthorization
             let domainError = error.toDomainError()
             // refresh 토큰 만료 = 세션 완전 종료, 재시도 불가이므로 저장된 토큰을 즉시 정리한다.
             // 그사이 다른 계정으로 로그인했으면 그 토큰까지 지우지 않는다(#372).
-            if case .apiError(let code, _) = domainError,
-               code.endsSession,
-               tokenStorage.getRefreshToken() == refreshToken {
+            let endsSession: Bool = switch domainError {
+            case let .apiError(code, _): code.endsSession
+            // 영구 정지(#563) — 다음 실행에도 같은 거절이라 세션 만료처럼 토큰을 지운다.
+            case .accountBanned: true
+            default: false
+            }
+            if endsSession, tokenStorage.getRefreshToken() == refreshToken {
                 tokenStorage.clear()
             }
             throw domainError

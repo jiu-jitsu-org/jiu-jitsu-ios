@@ -70,8 +70,16 @@ public struct SignupCompleteView: View {
             .offset(y: store.isContentVisible ? 0 : 40)
             
             // MARK: - Layer 3: 하단 버튼 (고정, 애니메이션 없음)
-            VStack {
+            VStack(spacing: 12) {
                 Spacer() // 버튼을 바닥으로 밀어냄
+                // 가입 때 동의했으면 처리 결과(전송자 · 날짜 · 내용)를 알린다(#355). 축하 화면을 가리지 않게 버튼 위 한 줄로.
+                if let marketingConsentText = store.marketingConsentText {
+                    Text(marketingConsentText)
+                        .font(.pretendard.captionM)
+                        .foregroundStyle(Color.semantic.text.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 20)
+                }
                 ctaButton
             }
             .zIndex(2) // 맨 위에 위치 (터치 보장)
@@ -128,7 +136,7 @@ import Domain
         SignupCompleteView(
             store: Store(
                 // 3. Mock 데이터로 Feature의 초기 상태를 만듭니다.
-                initialState: SignupCompleteFeature.State(authInfo: mockAuthInfo),
+                initialState: SignupCompleteFeature.State(authInfo: mockAuthInfo, marketingAgreedOn: .now),
                 reducer: {
                     SignupCompleteFeature()
                         // _printChanges()를 사용하면 Preview에서 버튼을 눌렀을 때

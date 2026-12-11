@@ -13,6 +13,9 @@ extension SignupRequestDTO {
     init(info: SignupInfo) {
         self.nickname = info.nickname
         self.isMarketingAgreed = info.isMarketingAgreed
+        self.termsVersion = info.termsVersion
+        self.privacyPolicyVersion = info.privacyPolicyVersion
+        self.ageConfirmed = info.isAgeConfirmed
     }
 }
 

@@ -52,7 +52,6 @@ public struct SettingsFeature: Sendable {
 
         public enum Alert: Equatable, Sendable {
             case logout
-            case withdrawal
         }
 
         var alert: Alert? = nil
@@ -65,10 +64,12 @@ public struct SettingsFeature: Sendable {
         // 지금 로그인한 수단(#380). 계정 묶음 맨 위 "카카오로 로그인 중"에 쓴다.
         // 같은 사람도 소셜마다 다른 계정이라, 로그아웃 뒤 같은 수단으로 돌아오도록 알려 둔다.
         var loginProvider: SNSProvider?
-        // 탈퇴 알럿을 연 계정이 Apple 회원인지(#398). Apple은 탈퇴 직전 확인 창이 한 번 더 떠서 알럿에서 미리 알린다.
-        var isAppleWithdrawal = false
+        // 탈퇴 확인 화면에 보인 삭제일(#563). 완료 안내가 같은 날짜를 말한다.
+        var withdrawalDeletionDate: Date?
         // 문의 메일을 여는 중(#331). 빠르게 두 번 눌러도 메일 화면·토스트가 한 번만 뜨게 한다.
         var isOpeningInquiry = false
+        // 알림 화면을 나간 뒤 MY가 대신 저장한 마케팅 정보 알림 동의 · 철회 결과(#355)
+        var marketingConsentNotice: MarketingConsentNotice?
 
         public init(authInfo: AuthInfo) {
             self.authInfo = authInfo
@@ -85,6 +86,8 @@ public struct SettingsFeature: Sendable {
         case notificationSetting(NotificationSettingFeature)
         // 이용 통계(#476) — 수집 끄기 스위치는 한 단계 아래 화면에 둔다
         case analyticsSetting(AnalyticsSettingFeature)
+        // 탈퇴 확인(#563) — 체크가 있어 알럿 대신 화면으로 연다
+        case withdrawal(WithdrawalFeature)
     }
 
     public enum Action: Sendable {
@@ -113,9 +116,9 @@ public struct SettingsFeature: Sendable {
             case logoutButtonTapped
             case withdrawalButtonTapped
             case confirmLogout
-            case confirmWithdrawal
             case alertDismissed
             case toastButtonTapped(ToastState.Action)
+            case marketingConsentNoticeDismissed
         }
 
         public enum InternalAction: Sendable {
@@ -125,15 +128,20 @@ public struct SettingsFeature: Sendable {
             case inquiryOpenFinished(opened: Bool)
             case showToast(ToastState)
             case toastDismissed
+            // MY가 대신 저장한 동의 · 철회 결과를 이 화면이 맨 위일 때 대신 알린다(#355)
+            case showMarketingConsentNotice(MarketingConsentNotice)
         }
 
         public enum DelegateAction: Sendable {
             // 로그아웃 확인 → 부모(AppTab)가 서버 로그아웃·로컬 정리를 한다. 이 화면은 MY 스택의 한 화면이라
             // 스와이프로 닫히면 여기서 돌던 요청이 취소되므로, 화면보다 오래 사는 부모가 맡는다(#241).
             case logoutConfirmed
-            case didWithdrawSuccessfully
+            /// 탈퇴 신청 완료. `deletionDate`: 확인 화면에 보인 삭제일 — 완료 안내가 같은 날짜를 말한다.
+            case didWithdrawSuccessfully(deletionDate: Date)
             // 알림 화면을 나갈 때 서버에 아직 안 간 값 → 부모(MY)가 대신 저장한다. 설정까지 바로 닫아도 저장이 끊기지 않게 한다.
-            case notificationSettingSaveRequested(NoticeSettingUpdate)
+            // `previousMarketingEnabled`: 알림 화면이 마지막으로 서버 반영을 확인한 마케팅 값. 대신 저장한 뒤 값이 바뀌었으면
+            // 동의 · 철회 결과를 알린다(#355) — 알림 화면이 응답을 받기 전에 닫혀 그 화면은 알리지 못한다.
+            case notificationSettingSaveRequested(NoticeSettingUpdate, previousMarketingEnabled: Bool?)
             case loginRequested
             // '차단한 회원' 탭 → 부모가 커뮤니티와 같은 origin·최신 토큰으로 서브뷰를 MY 스택(설정 위)에 push한다.
             case blockedUsersRequested
@@ -269,8 +277,10 @@ public struct SettingsFeature: Sendable {
 
             case .view(.withdrawalButtonTapped):
                 guard !state.isLoggingOut, !state.isWithdrawing else { return .none }
-                state.isAppleWithdrawal = authClient.storedProvider() == .apple
-                state.alert = .withdrawal
+                state.destination = .withdrawal(WithdrawalFeature.State(
+                    deletionDate: WithdrawalFeature.deletionDate(from: date.now),
+                    isApple: authClient.storedProvider() == .apple
+                ))
                 return .none
 
             // MARK: Alert Actions
@@ -282,8 +292,13 @@ public struct SettingsFeature: Sendable {
                 state.isLoggingOut = true
                 return .send(.delegate(.logoutConfirmed))
 
-            case .view(.confirmWithdrawal):
-                guard !state.isWithdrawing, !state.isLoggingOut else { return .none }
+            case .destination(.presented(.withdrawal(.delegate(.confirmed)))):
+                // 확인 화면을 닫고 이 화면에서 요청한다 — 요청 중 덮개 · Apple 확인 · 실패 안내가 여기 있다(#241, #398).
+                guard !state.isWithdrawing, !state.isLoggingOut,
+                      case let .withdrawal(withdrawal)? = state.destination
+                else { return .none }
+                state.destination = nil
+                state.withdrawalDeletionDate = withdrawal.deletionDate
                 state.isWithdrawing = true
                 return .run { send in
                     await send(.internal(.withdrawalResponse(
@@ -301,7 +316,8 @@ public struct SettingsFeature: Sendable {
                 state.isWithdrawing = false
 
                 if isSuccess {
-                    return .send(.delegate(.didWithdrawSuccessfully))
+                    let deletionDate = state.withdrawalDeletionDate ?? WithdrawalFeature.deletionDate(from: date.now)
+                    return .send(.delegate(.didWithdrawSuccessfully(deletionDate: deletionDate)))
                 } else {
                     // 서버가 탈퇴를 처리하지 못했다고 답함(오류 코드 없음).
                     analyticsClient.logEvent(.errorShown(.server))
@@ -345,15 +361,29 @@ public struct SettingsFeature: Sendable {
             case .view(.toastButtonTapped):
                 return .send(.internal(.toastDismissed))
 
+            case let .internal(.showMarketingConsentNotice(notice)):
+                state.marketingConsentNotice = notice
+                return .none
+
+            case .view(.marketingConsentNoticeDismissed):
+                state.marketingConsentNotice = nil
+                return .none
+
             case .destination(.dismiss):
                 // 알림 화면이 닫히면 그 화면의 디바운스·저장 요청도 함께 취소된다(뒤로가기·스와이프 모두).
                 // 아직 서버에 반영되지 않은 값이 있으면 설정보다 오래 사는 부모(MY)에게 저장을 넘긴다 — 설정도 MY 스택의
                 // 한 화면이라 곧바로 닫히면 여기서 돌던 저장이 함께 취소된다(#241).
                 // (dismiss는 자식 상태가 지워지기 전에 이 리듀서를 거치므로 마지막 값을 읽을 수 있다)
-                guard case let .notificationSetting(notification)? = state.destination,
-                      let setting = notification.unsavedSetting
-                else { return .none }
-                return .send(.delegate(.notificationSettingSaveRequested(setting)))
+                guard case let .notificationSetting(notification)? = state.destination else { return .none }
+                // 나가는 도중(스와이프) 저장 응답이 와 알림 화면이 동의 · 철회 결과를 세웠으면 화면과 함께 사라지지 않게 이어 띄운다(#355).
+                if let notice = notification.marketingConsentNotice {
+                    state.marketingConsentNotice = notice
+                }
+                guard let setting = notification.unsavedSetting else { return .none }
+                return .send(.delegate(.notificationSettingSaveRequested(
+                    setting,
+                    previousMarketingEnabled: notification.lastSavedSetting?.marketingEnabled
+                )))
 
             case .destination(.presented(.notificationSetting(.delegate(.competitionAlertTurnedOn)))):
                 return .send(.delegate(.competitionAlertTurnedOn))

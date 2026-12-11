@@ -109,7 +109,7 @@ extension AppFeature.Analytics {
         switch domainError {
         case .signInCancelled:
             return .cancel
-        case .accountProblem, .apiError(.alreadyWithdrawn, _), .apiError(.withdrawnAccountExpired, _):
+        case .accountProblem, .accountBanned, .apiError(.alreadyWithdrawn, _), .apiError(.withdrawnAccountExpired, _):
             return .accountProblem
         case .permissionRequired:
             return .permissionRequired

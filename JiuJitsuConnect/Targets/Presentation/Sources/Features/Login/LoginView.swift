@@ -35,6 +35,18 @@ public struct LoginView: View {
             onSwipe: { store.send(.internal(.toastDismissed)) },
             onButtonTapped: { store.send(.view(.toastButtonTapped($0))) }
         )
+        // 영구 정지 차단 안내(#563)
+        .appAlert(
+            isPresented: Binding(
+                get: { store.banAlert != nil },
+                set: { if !$0 { store.send(.view(.banAlertDismissed)) } }
+            ),
+            configuration: SanctionNotice.banAlertConfiguration(
+                store.banAlert ?? AccountSanction(),
+                onMail: { store.send(.view(.banAlertMailTapped)) },
+                onClose: { store.send(.view(.banAlertDismissed)) }
+            )
+        )
         .sheet(item: $store.scope(state: \.sheet, action: \.sheet)) { store in
             // CaseLet을 바로 사용하지 않고, destinationStore의 상태로 switch합니다.
             switch store.case {
@@ -44,7 +56,7 @@ public struct LoginView: View {
                     .presentationDragIndicator(.hidden)
                     .presentationDetents(
                         [.height(calculateSheetHeight(
-                            itemCount: termsStore.state.rows.count,
+                            rows: termsStore.state.rows.map(\.term),
                             hasRecentLoginNotice: termsStore.state.recentOtherProvider != nil
                         ))]
                     )
@@ -135,17 +147,15 @@ public struct LoginView: View {
         .animation(.easeInOut(duration: 0.15), value: store.loadingProvider)
     }
 
-    private func calculateSheetHeight(itemCount: Int, hasRecentLoginNotice: Bool) -> CGFloat {
+    private func calculateSheetHeight(rows: [TermItem], hasRecentLoginNotice: Bool) -> CGFloat {
         // 기본 UI 높이 (핸들, 타이틀, 버튼, 여백 등)
         let noticeHeight = hasRecentLoginNotice ? TermsAgreementView.recentLoginNoticeBlockHeight : 0
         let baseHeight: CGFloat = 24 + 48 + noticeHeight + 16 + 16 + 8 + 52 + 8
-        // 각 약관 항목 Row의 높이
-        let rowHeight: CGFloat = 40
+        // 둘째 줄이 있는 항목(#563 마케팅)은 그만큼 높다
+        let rowsHeight = rows.reduce(CGFloat(0)) { $0 + TermsAgreementView.rowHeight(for: $1) }
         // 항목 사이의 간격
         let spacing: CGFloat = 4
-        // 최종 높이 계산
-        let totalHeight = baseHeight + (CGFloat(itemCount) * rowHeight) + (CGFloat(max(0, itemCount - 1)) * spacing)
-        return totalHeight
+        return baseHeight + rowsHeight + (CGFloat(max(0, rows.count - 1)) * spacing)
     }
 }
 

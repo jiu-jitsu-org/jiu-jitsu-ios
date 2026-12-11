@@ -17,6 +17,8 @@ public enum AuthSessionEvent: Sendable, Equatable {
     case tokenRefreshed(accessToken: String, expiresAt: Int?)
     /// refresh 토큰까지 만료 — 세션을 정리하고 게스트로 전환해야 한다.
     case sessionExpired
+    /// 영구 정지라 토큰 갱신이 거절됨(U0018, #563) — 세션을 정리하고 '만료' 대신 차단 안내를 띄운다.
+    case accountBanned(AccountSanction)
 }
 
 /// 여러 구독자(재구독 포함)에게 세션 이벤트를 방송한다. App Composition Root에서 단일 인스턴스로

@@ -161,7 +161,7 @@ public struct AppFeature: Sendable {
 
                 // MARK: - Navigation Logic
 
-            case let .destination(.presented(.splash(.delegate(.finishedLaunch(authInfo, isSessionExpired))))):
+            case let .destination(.presented(.splash(.delegate(.finishedLaunch(authInfo, isSessionExpired, ban))))):
                 if let authInfo = authInfo {
                     // 공유 링크·푸시로 들어왔으면 그 글을 바로 보여줘야 해 인사를 건너뛴다.
                     // 그 밖에는 앱을 열 때마다 튼다(#277)
@@ -183,17 +183,20 @@ public struct AppFeature: Sendable {
                     var appTab = AppTabFeature.State(authInfo: .guest)
                     // 로그인이 만료돼 게스트가 된 거라면(푸시는 로그인한 사람에게만 온다) 글 위에 만료 안내를 띄워
                     // 왜 로그아웃됐는지 알리고 [로그인]으로 바로 로그인 창을 연다 — 앱 사용 중 만료 알럿과 같은 것(#373, QA A1-05).
-                    appTab.isSessionExpiredAlertPresented = isSessionExpired
+                    // 영구 정지면 만료 대신 차단 안내를 띄운다(#563).
+                    appTab.isSessionExpiredAlertPresented = isSessionExpired && ban == nil
+                    appTab.banAlert = ban
                     state.destination = .appTab(appTab)
                     return Self.consumePendingDeepLink(&state)
-                } else if !isSessionExpired, guestBrowseClient.isRemembered() {
+                } else if !isSessionExpired, ban == nil, guestBrowseClient.isRemembered() {
                     // 첫 화면에서 둘러보기를 고른 적이 있으면 로그인 화면을 건너뛴다(#526).
                     // 만료됐으면 기록보다 만료 안내(#373)가 먼저다 — 아래 로그인 화면으로 간다.
                     // 첫 화면을 정해야 해서 Effect가 아니라 여기서 바로 읽는다(UserDefaults 한 번).
                     state.destination = .appTab(.init(authInfo: .guest))
                     return .none
                 } else {
-                    state.destination = .login(.init())
+                    // 영구 정지면 로그인 화면에 차단 안내를 띄운다(#563).
+                    state.destination = .login(.init(banAlert: ban))
                     guard isSessionExpired else { return .none }
                     // 어떤 소셜로 가입했는지 떠올리다 다른 버튼으로 새 계정을 만들지 않게 이유를 알린다(#373).
                     // 로그인 화면의 토스트 타이머를 타도록 상태에 직접 넣지 않고 보낸다.

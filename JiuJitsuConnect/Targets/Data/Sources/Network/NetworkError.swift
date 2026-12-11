@@ -18,6 +18,8 @@ public enum NetworkError: Error, LocalizedError, Sendable {
     case noConnection
     /// 401 후 토큰 갱신까지 실패(refresh 토큰 만료 등) — 재로그인이 필요한 세션 만료.
     case sessionExpired
+    /// 토큰 갱신이 영구 정지로 거절됨(403 U0018, #563). 세션 만료처럼 끝내되 안내가 다르다.
+    case accountBanned(AccountSanction)
     case unknown(Error)
 
     public var errorDescription: String? {
@@ -36,6 +38,8 @@ public enum NetworkError: Error, LocalizedError, Sendable {
             return "연결이 불안정해요"
         case .sessionExpired:
             return "로그인이 만료됐어요. 다시 로그인해 주세요"
+        case .accountBanned:
+            return "계정 이용이 제한됐어요"
         case .unknown:
             return "잠시 문제가 생겼어요"
         }
@@ -69,11 +73,18 @@ public enum NetworkError: Error, LocalizedError, Sendable {
             // 호출부 에러 매핑에서는 refresh 토큰 무효와 동일하게 취급한다.
             return .apiError(code: .invalidRefreshToken, message: nil)
 
+        case let .accountBanned(sanction):
+            return .accountBanned(sanction)
+
         case let .statusCodeError(statusCode, response):
             if let response, !response.code.isEmpty {
-                // 정지 거절은 끝나는 때를 함께 올려 화면이 이유와 기한을 안내하게 한다(#550). 다른 403은 아래 그대로.
+                // 정지 거절은 사유 · 기간을 함께 올려 화면이 이유와 기한을 안내하게 한다(#550, #563). 다른 403은 아래 그대로.
                 if response.code == APIErrorCode.accountSuspended.rawValue {
-                    return .accountSuspended(until: ServerDateTimeParser.parse(response.suspendedUntil))
+                    return .accountSuspended(response.sanction)
+                }
+                // 영구 정지(로그인 · 토큰 갱신 거절)는 차단 안내를 띄우도록 따로 올린다(#563).
+                if response.code == APIErrorCode.accountPermanentlyBanned.rawValue {
+                    return .accountBanned(response.sanction)
                 }
                 if let errorCode = APIErrorCode(rawValue: response.code) {
                     return .apiError(code: errorCode, message: response.message)

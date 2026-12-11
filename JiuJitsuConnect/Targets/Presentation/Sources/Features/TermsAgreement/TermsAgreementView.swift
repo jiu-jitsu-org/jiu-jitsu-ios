@@ -21,6 +21,11 @@ public struct TermsAgreementView: View {
     /// 최근 로그인 안내 한 줄이 시트에 더하는 높이(#380). 안내가 있을 때만 `LoginView`가 시트 높이에 더한다.
     static let recentLoginNoticeBlockHeight: CGFloat = Metrics.noticeTopPadding + Metrics.noticeHeight
 
+    /// 항목 한 줄의 높이. 둘째 줄이 있으면 높다. `LoginView`가 시트 높이를 같은 값으로 계산한다.
+    static func rowHeight(for term: TermItem) -> CGFloat {
+        term.note == nil ? TermsAgreementRow.oneLineHeight : TermsAgreementRow.twoLineHeight
+    }
+
     @Bindable var store: StoreOf<TermsAgreementFeature>
 
     public init(store: StoreOf<TermsAgreementFeature>) {
@@ -41,8 +46,11 @@ public struct TermsAgreementView: View {
             // 타이틀
             // 로그인 화면이 흰 상태 막대를 위해 창을 어두운 모드로 요청해 두므로, 기본 글자색에 맡기면 흰 글자가 된다.
             // 다른 시트 제목과 같은 토큰으로 색을 정한다.
-            Text("최소한의 정보만 받을게요")
+            // 시트 높이를 미리 계산하므로 한 줄로 둔다. 좁은 기기에서는 꺾이는 대신 글자를 조금 줄인다.
+            Text("OSS를 시작하기 전에 확인해 주세요")
                 .font(Font.pretendard.title2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(Color.component.sectionHeader.title)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
@@ -60,7 +68,7 @@ public struct TermsAgreementView: View {
                     self.store.scope(state: \.rows, action: \.rows)
                 ) { rowStore in
                     TermsAgreementRowView(store: rowStore)
-                        .frame(height: 40)
+                        .frame(height: Self.rowHeight(for: rowStore.term))
                 }
             }
             .padding(.top, 16)

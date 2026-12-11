@@ -71,6 +71,9 @@ public struct UserProfileFeature: Sendable {
         var isMenuRequestInFlight = false
         var menuDialog: ConfirmDialogPayload?
         var reportSheet: SelectSheetPayload?
+        /// 정지 중이라 신고가 거절됨 → 이유 · 기간 · 이의 제기 안내(#563 P0-8, 웹 #717과 같은 알럿)
+        var suspensionAlert: AccountSanction?
+        var isOpeningSuspensionMail = false
 
         var showsMenu: Bool {
             guard isViewerLoggedIn, let profile, let myUserId else { return false }
@@ -103,6 +106,8 @@ public struct UserProfileFeature: Sendable {
             case menuDialogDismissed
             case reportSheetSubmitted(value: String, customText: String?)
             case reportSheetDismissed
+            case suspensionAlertMailTapped
+            case suspensionAlertDismissed
         }
 
         public enum InternalAction: Sendable {
@@ -116,6 +121,7 @@ public struct UserProfileFeature: Sendable {
             case blockResponse(afterReport: Bool, TaskResult<Bool>)
             case unblockResponse(TaskResult<Void>)
             case showToast(ToastState)
+            case suspensionMailOpenFinished(opened: Bool)
         }
 
         public enum DelegateAction: Sendable {
@@ -134,6 +140,7 @@ public struct UserProfileFeature: Sendable {
     @Dependency(\.date.now) var now
     @Dependency(\.dismiss) var dismiss
     @Dependency(\.analyticsClient) var analyticsClient
+    @Dependency(\.openURL) var openURL
 
     public var body: some ReducerOf<Self> {
         Reduce { state, action in
@@ -238,7 +245,30 @@ public struct UserProfileFeature: Sendable {
                 if case .apiError(code: .alreadyReported, _)? = error as? DomainError {
                     return showToast("이미 신고한 회원이에요", status: .info)
                 }
+                // 정지 중엔 신고가 막힌다(#563 P0-8). 다시 눌러도 같으니 이유 · 기간 · 이의 제기를 알린다.
+                if case let .accountSuspended(sanction)? = error as? DomainError {
+                    analyticsClient.logErrorShown(error)
+                    state.suspensionAlert = sanction
+                    return .none
+                }
                 return showMenuFailure("회원을 신고하지 못했어요", error: error)
+
+            case .view(.suspensionAlertMailTapped):
+                guard !state.isOpeningSuspensionMail else { return .none }
+                state.isOpeningSuspensionMail = true
+                return .run { [openURL] send in
+                    let opened = await SanctionNotice.openAppealMail(.suspension, openURL: openURL)
+                    await send(.internal(.suspensionMailOpenFinished(opened: opened)))
+                }
+
+            case let .internal(.suspensionMailOpenFinished(opened)):
+                state.isOpeningSuspensionMail = false
+                guard !opened else { return .none }
+                return .send(.internal(.showToast(SanctionNotice.mailAddressCopiedToast)))
+
+            case .view(.suspensionAlertDismissed):
+                state.suspensionAlert = nil
+                return .none
 
             case .view(.blockMenuTapped):
                 guard state.showsMenu, !state.isMenuRequestInFlight, state.isBlocked == false, let profile = state.profile else { return .none }
@@ -380,10 +410,15 @@ public struct UserProfileFeature: Sendable {
         .send(.internal(.showToast(.init(message: message, status: status))))
     }
 
-    /// 로그인이 만료됐으면 앱이 세션 만료 안내(로그인 버튼)를 띄우므로 실패 토스트를 겹치지 않는다.
+    /// 로그인이 만료됐거나 영구 정지됐으면 앱이 만료 · 차단 안내를 띄우므로 실패 토스트를 겹치지 않는다(#563).
     private func showMenuFailure(_ message: String, error: Error) -> Effect<Action> {
-        if case let .apiError(code, _)? = error as? DomainError, code.endsSession {
+        switch error as? DomainError {
+        case let .apiError(code, _)? where code.endsSession:
             return .none
+        case .accountBanned?:
+            return .none
+        default:
+            break
         }
         Log.trace("\(message): \(error)", category: .network, level: .error)
         analyticsClient.logErrorShown(error)

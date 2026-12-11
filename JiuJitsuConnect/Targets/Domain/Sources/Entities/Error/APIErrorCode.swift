@@ -30,6 +30,9 @@ public enum APIErrorCode: String, Equatable {
     case withdrawnAccountExpired = "U0005" // 탈퇴 후 30일이 지나 영구 삭제된 계정
     case alreadyReported = "U0008" // 이미 신고한 대상 (글 · 댓글 · 회원)
     case accountSuspended = "U0017" // 정지 · 영구 차단된 계정의 쓰기 거절(403). 앱에선 `DomainError.accountSuspended`로 올린다(#550)
+    // 영구 정지 계정의 로그인 · 토큰 갱신 거절(403). 앱에선 `DomainError.accountBanned`로 올린다(#563).
+    // `endsSession`에 넣지 않는다 — 세션은 끝내지만 '로그인 만료'가 아니라 차단 안내를 띄워야 한다.
+    case accountPermanentlyBanned = "U0018"
 
     /// 클라이언트에서 알 수 없는 새로운 에러 코드를 처리하기 위한 케이스
     case unknown

@@ -60,6 +60,8 @@ extension AnalyticsEvent {
             mapped = (statusType, code ?? statusCode.map(String.init))
         case .accountSuspended:
             mapped = (.forbidden, APIErrorCode.accountSuspended.rawValue)
+        case .accountBanned:
+            mapped = (.forbidden, APIErrorCode.accountPermanentlyBanned.rawValue)
         case .accountProblem, .permissionRequired, .missingProfileData,
              .cannotFindRootViewController, .dependencyNotFound, .dataParsingFailed, .unknown:
             mapped = (.unknown, nil)

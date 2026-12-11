@@ -59,6 +59,8 @@ public struct SplashFeature: Sendable {
         let authInfo: AuthInfo?
         // 저장된 로그인이 만료로 끝남 — 로그인 화면에서 이유를 알린다(#373).
         var isSessionExpired = false
+        // 저장된 로그인이 영구 정지로 거절됨 — 로그인 화면에서 차단 안내를 띄운다(#563).
+        var ban: AccountSanction?
         // 저장된 로그인은 있는데 서버에 닿지 못함(망 없음 · 5xx · 시간 초과) — 로그인 화면 대신 다시 시도를 묻는다(#367).
         var isConnectionFailed = false
     }
@@ -80,14 +82,14 @@ public struct SplashFeature: Sendable {
 
         public enum InternalAction: Sendable {
             case minimumDisplayElapsed
-            case autoLoginFinished(AuthInfo?, isSessionExpired: Bool = false)
+            case autoLoginFinished(AuthInfo?, isSessionExpired: Bool = false, ban: AccountSanction? = nil)
             /// 저장된 로그인은 있는데 서버에 닿지 못함. 시간 초과인지는 분석(`session_restore`)이 가른다(#423).
             case autoLoginConnectionFailed(isTimedOut: Bool)
             case versionChecked(AppUpdateRequirement)
         }
 
         public enum DelegateAction: Sendable {
-            case finishedLaunch(authInfo: AuthInfo?, isSessionExpired: Bool)
+            case finishedLaunch(authInfo: AuthInfo?, isSessionExpired: Bool, ban: AccountSanction?)
             // 꼭 필요한 업데이트 — 스플래시에서 넘어가지 않고, 부모가 닫을 수 없는 안내를 띄운다(#326).
             case updateRequired
         }
@@ -118,8 +120,8 @@ public struct SplashFeature: Sendable {
                 state.isMinimumDisplaySatisfied = true
                 return finishIfReady(&state)
 
-            case let .internal(.autoLoginFinished(authInfo, isSessionExpired)):
-                state.autoLoginResult = AutoLoginResult(authInfo: authInfo, isSessionExpired: isSessionExpired)
+            case let .internal(.autoLoginFinished(authInfo, isSessionExpired, ban)):
+                state.autoLoginResult = AutoLoginResult(authInfo: authInfo, isSessionExpired: isSessionExpired, ban: ban)
                 return finishIfReady(&state)
 
             case .internal(.autoLoginConnectionFailed):
@@ -282,7 +284,13 @@ public struct SplashFeature: Sendable {
                 Log.trace("⚠️ Auto login failed: \(error)", category: .debug, level: .error)
                 // autoLogin은 저장된 로그인이 없으면 nil을 돌려주므로, 실패는 저장된 로그인이 있다는 뜻이다.
                 // 서버가 세션 종료를 알렸을 때만 로그인 화면으로 가고, 그 밖엔 토큰을 지키고 다시 시도를 묻는다(#367).
-                if case let .apiError(code, _)? = error as? DomainError, code.endsSession {
+                if case let .accountBanned(sanction)? = error as? DomainError {
+                    // 영구 정지(#563) — 저장된 토큰은 autoLogin이 지웠다. 쿠키를 지우고, 정지된 계정의 푸시가
+                    // 이 기기로 계속 오지 않게 기기 토큰도 버린 뒤(사용 중 차단과 같게) 차단 안내로 간다.
+                    await WebSessionCookie.clear()
+                    await AppTabFeature.discardDeviceFCMToken(firebaseClient, context: "account banned")
+                    await send(.internal(.autoLoginFinished(nil, ban: sanction)))
+                } else if case let .apiError(code, _)? = error as? DomainError, code.endsSession {
                     // 미리 불러오기가 심은 세션 쿠키를 지운다. 남으면 둘러보기 · 링크로 연 게스트 홈이 이전 계정으로 잠깐 그려진다.
                     await WebSessionCookie.clear()
                     await send(.internal(.autoLoginFinished(nil, isSessionExpired: true)))
@@ -346,6 +354,10 @@ public struct SplashFeature: Sendable {
     private func finish(_ state: inout State) -> Effect<Action> {
         guard !state.hasFinished, let result = state.autoLoginResult else { return .none }
         state.hasFinished = true
-        return .send(.delegate(.finishedLaunch(authInfo: result.authInfo, isSessionExpired: result.isSessionExpired)))
+        return .send(.delegate(.finishedLaunch(
+            authInfo: result.authInfo,
+            isSessionExpired: result.isSessionExpired,
+            ban: result.ban
+        )))
     }
 }

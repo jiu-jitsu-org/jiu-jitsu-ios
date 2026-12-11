@@ -74,6 +74,11 @@ public struct MyProfileFeature: Sendable {
         var imageCaptureSource: ImageCaptureSource?
         // 카메라 접근을 꺼 둔 사람이 '카메라'를 고름 → 설정으로 가는 알럿(QA A3-8)
         var isCameraAccessAlertPresented = false
+        // 정지 중이라 닉네임 · 사진 바꾸기가 거절됨 → 이유 · 기간 · 이의 제기 안내(#550, #563)
+        var suspensionAlert: AccountSanction?
+        var isOpeningSuspensionMail = false
+        // 설정까지 닫은 뒤 대신 저장한 마케팅 정보 알림 동의 · 철회 결과(#355)
+        var marketingConsentNotice: MarketingConsentNotice?
 
         // 1:1 크롭 화면 풀스크린 커버
         @Presents var imageCropCover: ProfileImageCropFeature.State?
@@ -251,6 +256,9 @@ public struct MyProfileFeature: Sendable {
             case imagePicked(Data)                  // 카메라/앨범 픽커에서 이미지 선택됨
             case cameraAccessAlertSettingsTapped    // 카메라 접근 꺼짐 알럿 → 설정으로 가기(QA A3-8)
             case cameraAccessAlertDismissed
+            case suspensionAlertMailTapped          // 정지 안내 알럿 → 메일로 문의(#563)
+            case suspensionAlertDismissed
+            case marketingConsentNoticeDismissed
             case imagePickerCancelled               // 픽커 취소 (시스템 dismiss 포함)
             case profileImageEditButtonTapped       // 프로필 이미지 우측 하단 카메라 버튼 탭
             case communityActivityTapped            // 벨트 카드 아래 '커뮤니티 활동' 줄 탭 (#44)
@@ -260,6 +268,7 @@ public struct MyProfileFeature: Sendable {
         
         public enum InternalAction: Sendable {
             case loadProfile
+            case suspensionMailOpenFinished(opened: Bool)
             case profileResponse(TaskResult<CommunityProfile>)
             // user-level 프로필(GET /api/user/profile) 응답 — 관장사범 인증 신청 상태(ownerVerification) 등.
             // community 프로필과 독립적으로 처리해 한쪽 실패가 다른 쪽을 막지 않게 한다.
@@ -301,6 +310,8 @@ public struct MyProfileFeature: Sendable {
             case notificationSettingSaved(NoticeSettingUpdate)
             // 알림 화면을 나간 뒤 대신 저장하다 실패함 — 맨 위에 보이는 화면에 알린다(QA A4-2).
             case notificationSettingSaveFailed
+            // 대신 저장한 알림 설정에서 마케팅 정보 알림 동의 · 철회가 처리됨 — 결과를 알린다(#355)
+            case marketingConsentProcessed(MarketingConsentNotice)
 
             case showToast(ToastState)
             case toastDismissed
@@ -611,10 +622,11 @@ public struct MyProfileFeature: Sendable {
                     .send(.delegate(.profileUpdated))
                 )
                 
-            case let .destination(.presented(.nicknameSetting(.delegate(.nicknameChangeBlockedBySuspension(until))))):
+            case let .destination(.presented(.nicknameSetting(.delegate(.nicknameChangeBlockedBySuspension(sanction))))):
                 // 다시 눌러도 같은 거절이라 화면을 닫는다. 서버에 반영되지 않아 MY의 닉네임은 원래 값 그대로다(#550).
                 state.destination = nil
-                return .send(.internal(.showToast(Self.suspensionToast(until: until))))
+                state.suspensionAlert = sanction
+                return .none
 
             case .destination(.presented(.nicknameSetting(.delegate(.cancel)))):
                 // 취소 - 아무것도 하지 않음
@@ -1022,11 +1034,14 @@ public struct MyProfileFeature: Sendable {
                 return .send(.delegate(.loginRequested))
 
             // 설정의 알림 화면을 나갈 때 남은 값 저장 — 설정이 바로 닫혀도 끊기지 않게 MY가 맡는다(#241).
-            case let .path(.element(id: _, action: .settings(.delegate(.notificationSettingSaveRequested(setting))))):
-                return .run { send in
+            case let .path(.element(id: _, action: .settings(.delegate(.notificationSettingSaveRequested(setting, previousMarketing))))):
+                return .run { [date] send in
                     do {
                         let saved = try await noticeClient.updateSetting(setting)
                         await send(.internal(.notificationSettingSaved(setting)))
+                        if let notice = MarketingConsentNotice.processed(from: previousMarketing, to: saved, now: date.now) {
+                            await send(.internal(.marketingConsentProcessed(notice)))
+                        }
                         // 관심 대회 알림을 켠 채 바로 나갔으면 여기서 저장되므로, 저장 뒤 기기 알림 안내를 부모(AppTab)에 넘긴다(#281).
                         if setting.competitionEnabled == true, saved.competitionEnabled {
                             await send(.delegate(.settings(.competitionAlertTurnedOn)))
@@ -1039,6 +1054,18 @@ public struct MyProfileFeature: Sendable {
                 }
 
             case .internal(.notificationSettingSaved):
+                return .none
+
+            case let .internal(.marketingConsentProcessed(notice)):
+                // 설정 화면이 맨 위면 거기 띄운다 — MY 알럿은 위에 쌓인 설정 화면에 가려진다(QA A4-2와 같은 이유).
+                if let id = state.path.ids.last, case .settings? = state.path[id: id] {
+                    return .send(.path(.element(id: id, action: .settings(.internal(.showMarketingConsentNotice(notice))))))
+                }
+                state.marketingConsentNotice = notice
+                return .none
+
+            case .view(.marketingConsentNoticeDismissed):
+                state.marketingConsentNotice = nil
                 return .none
 
             case .internal(.notificationSettingSaveFailed):
@@ -1586,6 +1613,23 @@ public struct MyProfileFeature: Sendable {
                 state.isCameraAccessAlertPresented = false
                 return .none
 
+            case .view(.suspensionAlertMailTapped):
+                guard !state.isOpeningSuspensionMail else { return .none }
+                state.isOpeningSuspensionMail = true
+                return .run { [openURL] send in
+                    let opened = await SanctionNotice.openAppealMail(.suspension, openURL: openURL)
+                    await send(.internal(.suspensionMailOpenFinished(opened: opened)))
+                }
+
+            case let .internal(.suspensionMailOpenFinished(opened)):
+                state.isOpeningSuspensionMail = false
+                guard !opened else { return .none }
+                return .send(.internal(.showToast(SanctionNotice.mailAddressCopiedToast)))
+
+            case .view(.suspensionAlertDismissed):
+                state.suspensionAlert = nil
+                return .none
+
             case .internal(.cameraUnavailable):
                 // 토스트가 시트에 가려지지 않게 시트를 닫고 알린다
                 state.sheet = nil
@@ -1776,9 +1820,10 @@ public struct MyProfileFeature: Sendable {
                 state.isProfileImageDeleting = false
                 Log.trace("Failed to update profile image url: \(error)", category: .network, level: .error)
                 analyticsClient.logErrorShown(error)
-                // 정지 · 영구 차단이면 다시 시도해도 같으니 이유와 끝나는 때를 알린다(#550). 사진은 위에서 원래대로 되돌렸다.
-                if case let .accountSuspended(until) = error as? DomainError {
-                    return .send(.internal(.showToast(Self.suspensionToast(until: until))))
+                // 정지 · 영구 차단이면 다시 시도해도 같으니 이유 · 끝나는 때 · 이의 제기를 알린다(#550, #563). 사진은 위에서 원래대로 되돌렸다.
+                if case let .accountSuspended(sanction) = error as? DomainError {
+                    state.suspensionAlert = sanction
+                    return .none
                 }
                 return .send(.internal(.showToast(.init(
                     message: "프로필을 저장하지 못했어요. 다시 시도해 주세요", status: .error
@@ -1894,11 +1939,6 @@ public struct MyProfileFeature: Sendable {
     private static func beginProfileSave(_ state: inout State) {
         state.isLoadingProfile = true
         state.profileSaveGeneration += 1
-    }
-
-    /// 정지 · 영구 차단이라 닉네임 · 사진 바꾸기를 서버가 거절함(#550). 웹(#702)과 같은 '지금은 할 수 없음' 경고 토스트.
-    private static func suspensionToast(until: Date?) -> ToastState {
-        ToastState(message: SuspensionNotice.profileChangeBlocked(until: until), status: .warning)
     }
 
     /// 앞 저장(또는 처음 불러오기)이 끝나기 전에 새 저장 · 저장 화면 진입을 막을 때의 안내(#155).
