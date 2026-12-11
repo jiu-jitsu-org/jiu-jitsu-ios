@@ -179,7 +179,6 @@ public struct LoginFeature: Sendable {
                 return handleError(state: &state, error: error)
                 
             case let .internal(.serverLoginResponse(.success(authInfo))):
-                let tappedProvider = state.loadingProvider
                 state.loadingProvider = nil
                 Log.trace("서버 로그인 성공: isNewUser=\(authInfo.isNewUser ?? false)", category: .network, level: .info)
                 // 1. 신규 유저일 경우
@@ -189,10 +188,7 @@ public struct LoginFeature: Sendable {
                         return .send(.internal(.showToast(.init(message: "로그인하지 못했어요. 다시 시도해 주세요", status: .error))))
                     }
                     state.tempToken = tempToken
-                    // 이 기기에서 최근 로그인한 수단이 지금 누른 것과 다르면 약관 시트에서 짚어 준다(#380).
-                    // 기록이 없거나 같으면 안내하지 않는다 — 처음 가입하는 사람에겐 잡음이다.
-                    let otherProvider = state.lastLoginProvider.flatMap { $0 == tappedProvider ? nil : $0 }
-                    state.sheet = .termsAgreement(.init(recentOtherProvider: otherProvider))
+                    state.sheet = .termsAgreement(.init())
                 } else {
                     // 2. 기존 유저일 경우
                     Log.trace("기존 유저 로그인 성공", category: .debug, level: .info)
