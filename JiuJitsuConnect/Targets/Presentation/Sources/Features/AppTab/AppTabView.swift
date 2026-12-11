@@ -194,6 +194,10 @@ public struct AppTabView: View {
                 configuration: sessionExpiredAlertConfiguration
             )
             .appAlert(
+                isPresented: banAlertBinding(isInCover: true),
+                configuration: banAlertConfiguration
+            )
+            .appAlert(
                 isPresented: withdrawalNoticeBinding(isInCover: true),
                 configuration: withdrawalNoticeConfiguration
             )
@@ -215,6 +219,10 @@ public struct AppTabView: View {
         .appAlert(
             isPresented: sessionExpiredAlertBinding(isInCover: false),
             configuration: sessionExpiredAlertConfiguration
+        )
+        .appAlert(
+            isPresented: banAlertBinding(isInCover: false),
+            configuration: banAlertConfiguration
         )
         .appAlert(
             isPresented: withdrawalNoticeBinding(isInCover: false),
@@ -338,6 +346,22 @@ public struct AppTabView: View {
         )
     }
 
+    // 영구 정지 차단 안내(#563)도 맨 위 한 곳에만 그린다.
+    private func banAlertBinding(isInCover: Bool) -> Binding<Bool> {
+        Binding(
+            get: { store.banAlert != nil && (store.home.detailCover != nil) == isInCover },
+            set: { if !$0 { store.send(.view(.banAlert(.closeTapped))) } }
+        )
+    }
+
+    private var banAlertConfiguration: AppAlertConfiguration {
+        SanctionNotice.banAlertConfiguration(
+            store.banAlert ?? AccountSanction(),
+            onMail: { store.send(.view(.banAlert(.mailTapped))) },
+            onClose: { store.send(.view(.banAlert(.closeTapped))) }
+        )
+    }
+
     private var sessionExpiredAlertConfiguration: AppAlertConfiguration {
         AppAlertConfiguration(
             title: SessionExpiryNotice.title,
@@ -355,11 +379,19 @@ public struct AppTabView: View {
         )
     }
 
-    // 관심 대회 알림을 켰는데 기기 알림이 꺼져 있을 때(#257). 앱은 다시 물을 수 없어 설정 앱으로 보낸다.
+    // 관심 대회 알림(#257) · 글 · 밸런스 게임 종(#466)을 켰는데 기기 알림이 꺼져 있을 때. 앱은 다시 물을 수 없어 설정 앱으로 보낸다.
+    // 본문은 켠 곳이 알려 주는 것에 맞춘다(#564).
+    private var deviceNotificationAlertMessage: String {
+        switch store.deviceNotificationAlertTopic {
+        case .competition: "설정에서 알림을 켜면 관심 대회 마감 전날 알려 드릴게요."
+        case .content: "설정에서 알림을 켜면 새 소식을 바로 알려 드릴게요."
+        }
+    }
+
     private var deviceNotificationAlertConfiguration: AppAlertConfiguration {
         AppAlertConfiguration(
             title: "기기 알림이 꺼져 있어요",
-            message: "설정에서 알림을 켜면 관심 대회 마감 전날 알려 드릴게요.",
+            message: deviceNotificationAlertMessage,
             primaryButton: .init(
                 title: "설정으로 가기",
                 style: .primary,
@@ -689,7 +721,9 @@ extension AppTabView {
     fileprivate var withdrawalNoticeConfiguration: AppAlertConfiguration {
         AppAlertConfiguration(
             title: AccountNotice.withdrawalTitle,
-            message: AccountNotice.withdrawalBody,
+            message: AccountNotice.withdrawalBody(
+                deletionDate: store.withdrawalDeletionDate ?? SeoulDateText.adding(days: WithdrawalFeature.gracePeriodDays, to: .now)
+            ),
             primaryButton: .init(
                 title: "확인",
                 style: .primary,

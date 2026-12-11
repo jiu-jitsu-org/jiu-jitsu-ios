@@ -250,6 +250,18 @@ public struct MyProfileView: View {
                 ),
                 configuration: competitionDeleteAlertConfiguration
             )
+            // 정지 중 닉네임 · 사진 바꾸기 거절(#550, #563) — 웹 정지 안내(#717)와 같은 알럿
+            .appAlert(
+                isPresented: Binding(
+                    get: { store.suspensionAlert != nil },
+                    set: { if !$0 { store.send(.view(.suspensionAlertDismissed)) } }
+                ),
+                configuration: SanctionNotice.suspensionAlertConfiguration(
+                    store.suspensionAlert ?? AccountSanction(),
+                    onMail: { store.send(.view(.suspensionAlertMailTapped)) },
+                    onClose: { store.send(.view(.suspensionAlertDismissed)) }
+                )
+            )
             // 카메라 접근을 꺼 둔 채 '카메라'를 고름(QA A3-8) — 시스템 차단 화면 대신 설정으로 가는 길을 알린다.
             .appAlert(
                 isPresented: Binding(

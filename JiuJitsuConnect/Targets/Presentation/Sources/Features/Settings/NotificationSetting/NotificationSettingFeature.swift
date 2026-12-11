@@ -47,6 +47,9 @@ public struct NotificationSettingFeature: Sendable {
         var isBalanceResultTouched = false
 
         var toast: ToastState?
+        // 마케팅 정보 알림 수신 동의 · 철회 결과 토스트를 띄우는 중(#355). 토스트가 떠 있는 동안 화면을 나가면
+        // 설정 화면이 이어서 띄운다 — 화면과 함께 사라지면 결과 통지를 못 본다.
+        var marketingConsentNotice: MarketingConsentNotice?
 
         // 기기 알림 권한(#333). 서버 알림 설정은 기본으로 켜져 있어, 기기 알림이 꺼진 사람은 켜져 있는데도 알림을 못 받는다.
         // 읽기 전(nil)과 허용이면 배너를 숨긴다.
@@ -136,6 +139,7 @@ public struct NotificationSettingFeature: Sendable {
     @Dependency(\.userClient) var userClient
     @Dependency(\.openURL) var openURL
     @Dependency(\.analyticsClient) var analyticsClient
+    @Dependency(\.date) var date
 
     public var body: some ReducerOf<Self> {
         Reduce { state, action in
@@ -304,11 +308,22 @@ public struct NotificationSettingFeature: Sendable {
                 }
                 // 이 화면에서 건드린 값은 같아도 보내므로(I-1), 저장 전 값이 꺼짐이었는지 따로 본다.
                 let wasCompetitionAlertOff = state.lastSavedSetting?.competitionEnabled != true
+                // 마케팅 정보 알림 동의 값이 실제로 바뀌었을 때만 처리 결과를 알린다(#355). 디바운스가 앞 요청을 취소해
+                // 빠르게 껐다 켜도 마지막 저장 한 번만 오고, 결국 원래 값이면 처리된 게 없어 알리지 않는다.
+                // 날짜는 서버 처리 일시. 응답에 없으면 저장 성공 시각.
+                // 알럿은 토글하는 흐름을 막아 토스트로 알린다.
+                var consentToast: Effect<Action> = .none
+                if let notice = MarketingConsentNotice.processed(
+                    from: state.lastSavedSetting?.marketingEnabled, to: setting, now: date.now
+                ) {
+                    state.marketingConsentNotice = notice
+                    consentToast = .send(.internal(.showToast(notice.toast)))
+                }
                 state.lastSavedSetting = setting
                 // 관심 대회 알림을 꺼짐 → 켜짐으로 저장했으면, 기기 알림이 꺼져 있을 때
                 // 알림이 오지 않으니 웹의 '알림 받기'와 같은 안내를 부모가 띄운다.
-                guard update.competitionEnabled == true, setting.competitionEnabled, wasCompetitionAlertOff else { return .none }
-                return .send(.delegate(.competitionAlertTurnedOn))
+                guard update.competitionEnabled == true, setting.competitionEnabled, wasCompetitionAlertOff else { return consentToast }
+                return .merge(consentToast, .send(.delegate(.competitionAlertTurnedOn)))
 
             case let .internal(.updateSettingResponse(_, .failure(error))):
                 state.isSaving = false
@@ -326,6 +341,10 @@ public struct NotificationSettingFeature: Sendable {
             // MARK: - Toast Actions
 
             case let .internal(.showToast(toastState)):
+                // 다른 토스트가 동의 · 철회 결과 토스트를 덮었으면 결과 토스트는 끝난 것으로 본다(나갈 때 이어 띄우지 않게).
+                if toastState.message != state.marketingConsentNotice?.message {
+                    state.marketingConsentNotice = nil
+                }
                 state.toast = toastState
                 return .run { send in
                     try await self.clock.sleep(for: toastState.duration)
@@ -335,6 +354,7 @@ public struct NotificationSettingFeature: Sendable {
 
             case .internal(.toastDismissed):
                 state.toast = nil
+                state.marketingConsentNotice = nil
                 return .cancel(id: CancelID.toast)
 
             case .delegate:
@@ -387,5 +407,34 @@ private extension NotificationSettingFeature.State {
         isMarketingNotificationEnabled = setting.marketingEnabled
         isCompetitionAlertEnabled = setting.competitionEnabled
         isBalanceResultNotificationEnabled = setting.balanceResultEnabled
+    }
+}
+
+/// 마케팅 정보 알림 수신 동의 · 철회 결과 통지(#355). 전송자 · 처리 날짜 · 처리 내용을 토스트로 알린다.
+/// 가입 완료 화면도 같은 문구를 쓴다.
+public enum MarketingConsentNotice: Equatable, Sendable {
+    case agreed(on: Date)
+    case withdrawn(on: Date)
+
+    var message: String {
+        switch self {
+        case let .agreed(date):
+            "OSS 마케팅 정보 알림 수신에 동의했어요 (\(SeoulDateText.dotted(date)))"
+        case let .withdrawn(date):
+            "OSS 마케팅 정보 알림 수신 동의를 철회했어요 (\(SeoulDateText.dotted(date)))"
+        }
+    }
+
+    /// 저장한 응답(서버 처리 일시)으로 만든다. `previous`와 값이 같으면 처리된 게 없어 nil.
+    static func processed(from previous: Bool?, to saved: NoticeSetting, now: Date) -> Self? {
+        guard let previous, previous != saved.marketingEnabled else { return nil }
+        return saved.marketingEnabled
+            ? .agreed(on: saved.marketingAgreedAt ?? now)
+            : .withdrawn(on: saved.marketingWithdrawnAt ?? now)
+    }
+
+    /// 처리 결과 토스트. 날짜까지 읽게 기본보다 오래 둔다. 토스트마다 새 id가 필요해 매번 만든다.
+    var toast: ToastState {
+        ToastState(message: message, status: .success, duration: .seconds(4))
     }
 }

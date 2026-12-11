@@ -119,7 +119,7 @@ public struct AnalyticsSettingView: View {
             store: Store(
                 initialState: AnalyticsSettingFeature.State(
                     isEnabled: true,
-                    privacyPolicyURL: URL(string: "https://example.com/policies/privacy-policy")
+                    privacyPolicyURL: URL(string: "https://dev-oss-front.bjj-oss.kr/policies/privacy-policy")
                 )
             ) {
                 AnalyticsSettingFeature()

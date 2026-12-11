@@ -198,6 +198,10 @@ public final class DefaultNetworkService: NetworkService {
         } catch NetworkError.sessionExpired {
             sessionEventBroadcaster?.send(.sessionExpired)
             throw NetworkError.sessionExpired
+        } catch let NetworkError.accountBanned(sanction) {
+            // 쓰던 중 영구 정지됨(#563). 세션을 끝내고 차단 안내를 띄우게 알린다.
+            sessionEventBroadcaster?.send(.accountBanned(sanction))
+            throw NetworkError.accountBanned(sanction)
         }
         // 네이티브가 갱신한 토큰을 웹뷰에도 동기화한다(하이브리드 토큰 소유권은 네이티브).
         sessionEventBroadcaster?.send(
@@ -284,6 +288,10 @@ public final class DefaultNetworkService: NetworkService {
             let apiError = try? decoder.decode(APIErrorResponseDTO.self, from: data)
             if let code = apiError.flatMap({ APIErrorCode(rawValue: $0.code) }), code.endsSession {
                 throw NetworkError.sessionExpired
+            }
+            // 영구 정지(#563)도 세션은 끝나지만 '만료'가 아니라 차단으로 알려야 해 따로 던진다.
+            if let apiError, apiError.code == APIErrorCode.accountPermanentlyBanned.rawValue {
+                throw NetworkError.accountBanned(apiError.sanction)
             }
             throw NetworkError.statusCodeError(statusCode: httpResponse.statusCode, response: apiError)
         }

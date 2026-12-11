@@ -66,12 +66,19 @@ public struct AppTabFeature: Sendable {
         var loginPromptReason: AnalyticsEvent.LoginReason?
         // 갱신 토큰 만료로 게스트가 됐음을 알림(#373). 로그아웃 · 탈퇴에는 띄우지 않는다.
         var isSessionExpiredAlertPresented = false
+        // 쓰던 중 영구 정지돼 게스트가 됐음을 알리는 차단 안내(#563). 만료 안내 대신 띄운다.
+        var banAlert: AccountSanction?
+        var isOpeningBanMail = false
         // 탈퇴를 마쳤다는 안내(#385). 30일 유예와 다시 로그인하면 취소된다는 걸 알려, 무심코 로그인해 되살리지 않게 한다.
         var isWithdrawalNoticePresented = false
+        // 탈퇴 안내가 말할 삭제일(#563). 설정의 탈퇴 확인 화면에 보인 날짜와 같다.
+        var withdrawalDeletionDate: Date?
         // 탭 화면 아래 토스트(로그아웃 · 계정 복구 안내, #385)
         var toast: ToastState?
         // 관심 대회 알림을 켰는데 기기 알림이 꺼져 있을 때 설정 앱으로 안내하는 AppAlert 표시 여부(#257)
         var isDeviceNotificationAlertPresented: Bool = false
+        // 그 안내를 띄운 곳(#564) — 본문이 따른다. 닫혀 가는 동안 문구가 바뀌지 않게 닫아도 두고, 다음에 띄울 때 덮는다.
+        var deviceNotificationAlertTopic: DeviceAlertTopic = .competition
         // 웹의 관심 대회 알림에서 꺼짐 안내를 띄웠는지(#395). 웹은 관심 등록마다 알려 와서, 여러 개 누를 때마다 뜨지 않게 한다.
         // 로그인하면 이 State가 새로 만들어져 다시 한 번 띄운다.
         var didShowWebDeviceNotificationAlert = false
@@ -150,6 +157,8 @@ public struct AppTabFeature: Sendable {
             // 알림 권한 안내(#333)의 [알림 받기] · [나중에] · 내려 닫기
             case notificationPrompt(NotificationPromptAction)
             case sessionExpiredAlert(SessionExpiredAlertAction)
+            // 영구 정지 차단 안내(#563)의 [메일 보내기] · [확인]
+            case banAlert(BanAlertAction)
             // 탈퇴 안내(#385)의 [확인] · 닫힘
             case withdrawalNoticeDismissed
             case toastSwiped
@@ -186,6 +195,9 @@ public struct AppTabFeature: Sendable {
             case tokenRefreshFailed
             // 토큰 갱신 불가(세션 만료) → 게스트로 전환 + 웹 세션 정리.
             case handleSessionExpired
+            // 토큰 갱신이 영구 정지로 거절됨(#563) → 세션 만료와 같이 정리하고 차단 안내.
+            case handleAccountBanned(AccountSanction)
+            case banMailOpenFinished(opened: Bool)
             // 대회 상세에서 연 기록 추가의 저장 결과(#250, #304). id·stack은 결과를 돌려줄 입력 화면과 그 화면이 쌓인 스택.
             // webCompetitionId는 웹이 기록 추가를 열 때 보낸 대회 id — 성공하면 열린 웹에 알린다(#397).
             case competitionRecordSaved(
@@ -271,8 +283,8 @@ public struct AppTabFeature: Sendable {
                  .myPage(.delegate(.loginRequested)):
                 return .send(.internal(.showLoginModal))
 
-            case .myPage(.delegate(.settings(.didWithdrawSuccessfully))):
-                return finishWithdrawal(&state)
+            case let .myPage(.delegate(.settings(.didWithdrawSuccessfully(deletionDate)))):
+                return finishWithdrawal(&state, deletionDate: deletionDate)
 
             case .internal(.withdrawalCleanupFinished), .view(.withdrawalNoticeDismissed), .accountRestored,
                  .internal(.showToast), .internal(.toastDismissed), .view(.toastSwiped):
@@ -336,6 +348,10 @@ public struct AppTabFeature: Sendable {
                         // refresh 토큰까지 무효일 때만 세션을 끝낸다(네트워크 레이어가 세션 만료를 이 코드로 매핑).
                         Log.trace("웹뷰 위임 토큰 갱신 실패 → 세션 만료 처리", category: .network, level: .error)
                         await send(.internal(.handleSessionExpired))
+                    } catch let DomainError.accountBanned(sanction) {
+                        // 영구 정지(#563) — 웹 위임 갱신은 방송하지 않으므로 여기서 차단 처리로 보낸다.
+                        Log.trace("웹뷰 위임 토큰 갱신이 영구 정지로 거절 → 차단 처리", category: .network, level: .error)
+                        await send(.internal(.handleAccountBanned(sanction)))
                     } catch {
                         Log.trace("웹뷰 위임 토큰 갱신 일시 실패 → 세션 유지: \(error)", category: .network, level: .error)
                         await send(.internal(.tokenRefreshFailed))
@@ -415,11 +431,11 @@ public struct AppTabFeature: Sendable {
             // 관심 대회 '알림 받기' · 상세 종(#257 · #395), 글 · 밸런스 게임 종(#466). 웹은 홈 피드(글 속 대회 카드)·글 상세·알림함·대회 화면 어디서든 보내므로
             // 모든 탭의 웹을 한곳에서 받는다. 기기 알림은 메시지를 받은 웹 화면이 보고 답했다.
             // 설정 값은 웹이 서버에 저장했으니(#281) 열려 있는 설정 › 알림만 다시 읽힌다.
-            case let .competition(.delegate(.competitionAlertsChecked(check))),
-                 let .home(.delegate(.competitionAlertsChecked(check))),
-                 let .myPage(.delegate(.webSubview(.competitionAlertsChecked(check)))):
+            case let .competition(.delegate(.deviceAlertsChecked(check, topic))),
+                 let .home(.delegate(.deviceAlertsChecked(check, topic))),
+                 let .myPage(.delegate(.webSubview(.deviceAlertsChecked(check, topic)))):
                 let refresh = Self.refreshOpenNotificationSetting(state)
-                return .merge(Self.handleWebCompetitionAlertsCheck(check, into: &state), refresh)
+                return .merge(Self.handleWebDeviceAlertsCheck(check, topic: topic, into: &state), refresh)
 
             // 설정 › 알림에서 '관심 대회 알림'을 켬(#257). 웹의 '알림 받기'와 같이 기기 알림 상태를 보고 안내한다.
             // 직접 켠 동작이라 꺼짐 안내는 실행당 한 번으로 줄이지 않는다.
@@ -534,6 +550,7 @@ public struct AppTabFeature: Sendable {
                 return .none
 
             case .internal(.showDeviceNotificationAlert):
+                state.deviceNotificationAlertTopic = .competition
                 state.isDeviceNotificationAlertPresented = true
                 return .none
 
@@ -628,7 +645,9 @@ public struct AppTabFeature: Sendable {
 
             case let .internal(.sessionEvent(event)):
                 // 게스트 상태에서 들어온 잔여 이벤트는 무시한다(로그아웃 직후 등).
-                guard !state.authInfo.isGuest else { return .none }
+                // 로그아웃 중이면 정리는 로그아웃이 끝낸다. 로그아웃의 토큰 갱신에 합류한 다른 요청이 실패해
+                // 세션 만료를 방송해도, 직접 로그아웃한 사람에게 '만료' 알럿은 거짓 안내다(#561).
+                guard !state.authInfo.isGuest, !state.isLoggingOut else { return .none }
                 switch event {
                 case let .tokenRefreshed(accessToken, _):
                     // 네이티브 API가 갱신한 토큰을 웹뷰에도 동기화.
@@ -639,6 +658,8 @@ public struct AppTabFeature: Sendable {
                     )
                 case .sessionExpired:
                     return .send(.internal(.handleSessionExpired))
+                case let .accountBanned(sanction):
+                    return .send(.internal(.handleAccountBanned(sanction)))
                 }
 
             case let .internal(.tokenRefreshSucceeded(accessToken)):
@@ -660,25 +681,29 @@ public struct AppTabFeature: Sendable {
                 return .none
 
             case .internal(.handleSessionExpired):
-                state.isRefreshingWebToken = false
-                // refresh 토큰까지 만료 — 로컬 토큰만 정리하고 게스트로 전환한다(서버 세션은 이미 죽음).
-                // 서버에 토큰 연결을 지워 달라고 할 수 없으니, 이전 계정 푸시가 오지 않게 기기 토큰을 폐기한다(#269).
                 // 이미 게스트면(로그아웃 직후 웹이 늦게 갱신을 요청한 경우 등) 만료 안내를 띄우지 않는다 — 직접 로그아웃한 사람에게 '만료'는 거짓 안내다.
                 let wasLoggedIn = !state.authInfo.isGuest
-                Self.resetToGuest(&state)
+                let cleanup = endExpiredSession(&state)
                 state.isSessionExpiredAlertPresented = wasLoggedIn
-                return .merge(
-                    .run { _ in
-                        await authClient.signOut()
-                        await WebSessionCookie.clear()
-                        await Self.discardDeviceFCMToken(firebaseClient, context: "session expiry")
-                    },
-                    .cancel(id: CancelID.notificationPermission),
-                    .cancel(id: CancelID.deviceTokenSync),
-                    .cancel(id: CancelID.webTokenRefresh),
-                    .send(.home(.session(.sessionExpired))),
-                    .send(.competition(.session(.sessionExpired)))
-                )
+                return cleanup
+
+            case let .internal(.handleAccountBanned(sanction)):
+                // 정리는 세션 만료와 같다(서버가 이 계정의 토큰을 더는 받지 않음). 안내만 '만료' 대신 차단으로.
+                let wasLoggedIn = !state.authInfo.isGuest
+                let cleanup = endExpiredSession(&state)
+                if wasLoggedIn {
+                    state.isSessionExpiredAlertPresented = false
+                    state.banAlert = sanction
+                }
+                return cleanup
+
+            case let .view(.banAlert(action)):
+                return reduceBanAlert(action, into: &state)
+
+            case let .internal(.banMailOpenFinished(opened)):
+                state.isOpeningBanMail = false
+                guard !opened else { return .none }
+                return .send(.internal(.showToast(SanctionNotice.mailAddressCopiedToast)))
 
             case let .internal(.competitionRecordSaved(id, stack, webCompetitionId, competition, .success(profile))):
                 // MY의 대회 기록 목록에도 바로 보이게 MY가 가진 프로필을 바꾼다.

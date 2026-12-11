@@ -56,6 +56,10 @@ public struct MyProfileHeaderView: View {
     /// 남의 프로필(#337)도 같은 자리에 사진을 둔다.
     static let avatarTopSpacing: CGFloat = 57
 
+    /// 관장 · 사범 인증은 1차 출시에서 뺀다(12/7 회의, #562). 입구는 "..." 메뉴 하나뿐이라 메뉴만 숨기고,
+    /// 인증 시트 · 업로드 · 배지 코드는 남겨 다시 열 때 이 값만 바꾼다. 안드와 함께 연다.
+    static let showsInstructorVerificationMenu = false
+
     // 기존 호출처 호환 유지를 위한 기본값 init
     public init(
         nickname: String,
@@ -231,10 +235,10 @@ public struct MyProfileHeaderView: View {
     }
 
     // 우측 상단 버튼 (safe area 상단을 피해서 배치) — "..."(관장 사범 인증) 오른쪽에 설정 톱니바퀴(#241).
-    // 비로그인은 관장 사범 인증을 쓸 수 없어 "..."를 숨긴다(#242).
+    // 비로그인은 관장 사범 인증을 쓸 수 없어 "..."를 숨긴다(#242). 1차 출시에서는 회원도 숨긴다(#562).
     private var topTrailingButtons: some View {
         HStack(spacing: 4) {
-            if !isGuest {
+            if Self.showsInstructorVerificationMenu && !isGuest {
                 // 시스템 메뉴라 바깥을 누르거나 스크롤 · 탭을 옮기면 닫히고 VoiceOver도 메뉴로 읽는다(#399).
                 // 직접 그린 오버레이는 "..."를 다시 눌러야만 닫혔다.
                 Menu {

@@ -65,11 +65,12 @@ public struct SettingsView: View {
                         SettingsInteractiveRow(asset: Assets.Common.Icon.shieldCheck, text: "개인정보 처리방침") {
                             store.send(.view(.privacyPolicyButtonTapped))
                         }
-                        SettingsInteractiveRow(asset: Assets.Common.Icon.mailCheck, text: "마케팅 정보 수신 동의") {
+                        // 문서 이름 「마케팅 정보 알림 수신 동의」와 같게(12/10). 켜고 끄기는 알림 설정에 있다.
+                        SettingsInteractiveRow(asset: Assets.Common.Icon.mailCheck, text: "마케팅 정보 알림 수신 동의") {
                             store.send(.view(.marketingConsentButtonTapped))
                         }
-                        // 커뮤니티 이용 규칙(#331) — 로그인 여부와 상관없이 보인다. 문서 묶음이 끝나는 자리(이용 통계는 설정이라 그 아래)
-                        SettingsInteractiveRow(asset: Assets.Common.Icon.documents, text: "커뮤니티 이용 규칙") {
+                        // 커뮤니티 운영정책(#331) — 로그인 여부와 상관없이 보인다. 문서 묶음이 끝나는 자리(이용 통계는 설정이라 그 아래)
+                        SettingsInteractiveRow(asset: Assets.Common.Icon.documents, text: "커뮤니티 운영정책") {
                             store.send(.view(.communityGuidelinesButtonTapped))
                         }
                         // 이용 통계(#476) — 로그인 여부와 상관없이 보인다. 목록에서 바로 꺼지지 않게 한 단계 아래 화면에서 끈다.
@@ -156,6 +157,14 @@ public struct SettingsView: View {
         ) { analyticsStore in
             AnalyticsSettingView(store: analyticsStore)
         }
+        .navigationDestination(
+            item: $store.scope(
+                state: \.destination?.withdrawal,
+                action: \.destination.withdrawal
+            )
+        ) { withdrawalStore in
+            WithdrawalView(store: withdrawalStore)
+        }
         .fullScreenCover(
             item: $store.scope(state: \.termsWebCover, action: \.termsWebCover)
         ) { termsStore in
@@ -204,19 +213,6 @@ public struct SettingsView: View {
                 message: nil,
                 primaryButton: .init(title: "로그아웃", style: .primary, action: { store.send(.view(.confirmLogout)) }),
                 secondaryButton: .init(title: "취소", style: .neutral, action: { store.send(.view(.alertDismissed)) })
-            )
-        case .withdrawal:
-            return .init(
-                title: "회원 탈퇴",
-                message: store.isAppleWithdrawal
-                    // Apple은 탈퇴 직전 재인증 창이 떠서 미리 알린다(#398). 예고 없이 뜨면 왜 다시 로그인하는지 몰라 닫게 된다.
-                    // 다른 안내('탈퇴 신청이 끝났어요')와 같은 해요체로 맞춘다(QA A4-9).
-                    ? "30일 뒤 계정이 영구 삭제돼요. 작성한 게시물과 댓글은 익명으로 남고, 그 전에 다시 로그인하면 탈퇴가 취소돼요. 확인을 위해 Apple 로그인 창이 한 번 더 열려요."
-                    : "30일 뒤 계정이 영구 삭제돼요. 작성한 게시물과 댓글은 익명으로 남고, 그 전에 다시 로그인하면 탈퇴가 취소돼요.",
-                primaryButton: .init(title: "탈퇴하기", style: .destructive, action: { store.send(.view(.confirmWithdrawal)) }),
-                secondaryButton: .init(title: "취소", style: .neutral, action: { store.send(.view(.alertDismissed)) }),
-                // 30일 · 익명 · 재로그인 취소 · Apple 확인 창까지 다 읽어야 해 줄 수를 막지 않는다.
-                messageLineLimit: nil
             )
         case .none:
             // Alert가 보이지 않을 때를 위한 기본값. 내용은 중요하지 않습니다.
