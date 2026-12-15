@@ -14,7 +14,7 @@ import DesignSystem
 import CoreKit
 
 public struct CommunityDetailView: View {
-    let store: StoreOf<CommunityDetailFeature>
+    @Bindable var store: StoreOf<CommunityDetailFeature>
 
     public init(store: StoreOf<CommunityDetailFeature>) {
         self.store = store
@@ -73,6 +73,12 @@ public struct CommunityDetailView: View {
                 onPicked: { store.send(.view(.photosPicked($0))) }
             )
             .ignoresSafeArea()
+        }
+        // 운영정책 등 `/policies/` 문서(#580) — 설정 약관과 같은 하단 닫기 덮개.
+        .fullScreenCover(
+            item: $store.scope(state: \.termsWebCover, action: \.termsWebCover)
+        ) { termsStore in
+            TermsWebViewView(store: termsStore)
         }
     }
 
