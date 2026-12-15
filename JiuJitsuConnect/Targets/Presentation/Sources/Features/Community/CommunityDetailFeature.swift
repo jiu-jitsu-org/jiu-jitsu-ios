@@ -73,6 +73,9 @@ public struct CommunityDetailFeature: Sendable {
         // 회신할 때까지 남아 있어, 그 사이에 온 다른 다이얼로그 요청을 막는다.
         var pendingPhotoPick: PickPhotosPayload?
         var isPhotoPickerPresented = false
+        // 웹이 연 운영정책 등 `/policies/` 문서(#580). 스택에 쌓지 않고 이 화면 위에 설정과 같은 닫기 덮개로 띄워,
+        // 닫으면 같은 웹뷰(쓰던 글)로 돌아온다.
+        @Presents var termsWebCover: TermsWebViewFeature.State?
 
         // 웹이 '지금 스와이프 백으로 바로 닫으면 안 됨'을 알린 상태(SET_LEAVE_GUARD로 토글, #115).
         // 글쓰기·수정은 웹이 알리기 전까지 true로 둔다 — 이 메시지를 안 보내는 구 웹에서도
@@ -129,6 +132,7 @@ public struct CommunityDetailFeature: Sendable {
         case view(ViewAction)
         case `internal`(InternalAction)
         case delegate(DelegateAction)
+        case termsWebCover(PresentationAction<TermsWebViewFeature.Action>)
 
         public enum ViewAction: Sendable {
             case retryTapped
@@ -404,6 +408,16 @@ public struct CommunityDetailFeature: Sendable {
                         Log.trace("상세 OPEN_SUBVIEW 무시(잘못된 URL/교차 출처): \(payload.url)", category: .network, level: .error)
                         return .none
                     }
+                    // 탭 첫 화면(대회 탭)은 CommunityDetailView가 아니라 웹뷰를 직접 그려 덮개를 띄울 곳이 없다 — 지금처럼 부모에 넘긴다.
+                    if !state.isTabRoot, let policyURL = Self.policyCoverURL(target) {
+                        // 덮개 · 알럿 · 시트 · 사진 피커가 이미 떠 있으면 두 표시가 겹치지 않게 버린다(연타 포함).
+                        guard state.termsWebCover == nil, !Self.hasPendingBridgeSurface(state) else {
+                            Log.trace("상세 OPEN_SUBVIEW 무시(다른 표시 중): \(payload.url)", category: .view, level: .info)
+                            return .none
+                        }
+                        state.termsWebCover = TermsWebViewFeature.State(url: policyURL)
+                        return .none
+                    }
                     return .send(.delegate(.openSubviewRequested(payload)))
 
                 case .closeSubview:
@@ -520,9 +534,16 @@ public struct CommunityDetailFeature: Sendable {
                 // 안내 본문은 대회 마감이 아니라 새 소식으로 고른다(#564).
                 return .send(.delegate(.deviceAlertsChecked(check, .content)))
 
-            case .delegate:
+            case .termsWebCover(.presented(.delegate(.didClose))):
+                state.termsWebCover = nil
+                return .none
+
+            case .delegate, .termsWebCover:
                 return .none
             }
+        }
+        .ifLet(\.$termsWebCover, action: \.termsWebCover) {
+            TermsWebViewFeature()
         }
         .onChange(of: { $0.connectionRetry.isWatchingConnection }) { _, isWatching in
             Reduce { _, _ in
@@ -535,6 +556,19 @@ public struct CommunityDetailFeature: Sendable {
                 )
             }
         }
+    }
+
+    /// 같은 출처의 `/policies/` 문서면 덮개로 열 주소(#580). 아니면 nil.
+    /// `view` 쿼리를 뺀다 — 웹은 `?view=subview`일 때 뒤로가기 앱바를 그리는데(안드로이드 서브뷰용),
+    /// 덮개는 하단 닫기 버튼이 있어 설정에서 연 약관과 같은 모양이어야 한다.
+    static func policyCoverURL(_ target: URL) -> URL? {
+        guard
+            target.path.hasPrefix("/policies/"),
+            var components = URLComponents(url: target, resolvingAgainstBaseURL: false)
+        else { return nil }
+        let queryItems = components.queryItems?.filter { $0.name != "view" } ?? []
+        components.queryItems = queryItems.isEmpty ? nil : queryItems
+        return components.url
     }
 
     /// 같은 주소를 처음부터 다시 불러온다 — 다시 시도 버튼, 보고 있는 글의 푸시 · 링크(#383).

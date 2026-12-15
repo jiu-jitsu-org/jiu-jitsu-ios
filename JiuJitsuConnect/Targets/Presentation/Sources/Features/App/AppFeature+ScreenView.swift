@@ -78,7 +78,7 @@ extension AppFeature {
                 if let elementID = home.coverPath.ids.last, let element = home.coverPath[id: elementID] {
                     return communityPathScreen(element, id: "home/cover/\(elementID)")
                 }
-                return web(cover.analyticsScreen, id: "home/cover")
+                return detail(cover, id: "home/cover")
             }
             if let elementID = home.path.ids.last, let element = home.path[id: elementID] {
                 return communityPathScreen(element, id: "home/\(elementID)")
@@ -88,7 +88,7 @@ extension AppFeature {
 
         private static func communityPathScreen(_ element: CommunityFeature.Path.State, id: String) -> VisibleScreen {
             switch element {
-            case let .detail(detail): web(detail.analyticsScreen, id: id)
+            case let .detail(state): detail(state, id: id)
             case .userProfile: native(.userProfile, id: id)
             case let .myProfile(myPage): myScreen(myPage, id: id)
             case .competitionInfo: native(.competitionRecordAdd, id: id)
@@ -99,7 +99,7 @@ extension AppFeature {
             if let elementID = competition.path.ids.last, let element = competition.path[id: elementID] {
                 let id = "competition/\(elementID)"
                 switch element {
-                case let .communityDetail(detail): return web(detail.analyticsScreen, id: id)
+                case let .communityDetail(state): return detail(state, id: id)
                 case .userProfile: return native(.userProfile, id: id)
                 case .competitionInfo: return native(.competitionRecordAdd, id: id)
                 }
@@ -143,7 +143,7 @@ extension AppFeature {
             if let elementID = myPage.path.ids.last, let element = myPage.path[id: elementID] {
                 let elementPath = "\(id)/\(elementID)"
                 switch element {
-                case let .communityDetail(detail): return web(detail.analyticsScreen, id: elementPath)
+                case let .communityDetail(state): return detail(state, id: elementPath)
                 case .userProfile: return native(.userProfile, id: elementPath)
                 case let .settings(settings): return settingsScreen(settings, id: elementPath)
                 case .competitionInfo: return native(.competitionRecordAdd, id: elementPath)
@@ -185,6 +185,7 @@ extension AppFeature {
             case "terms-of-service": "terms"
             case "privacy-policy": "privacy"
             case "marketing-consent": "marketing"
+            case "community-guidelines": "guidelines"
             // 공지사항(#369)도 같은 약관 웹뷰로 연다. 웹 안에서 상세로 넘어가도 앱은 처음 주소로 남긴다.
             case "notices": "notices"
             default: nil
@@ -201,6 +202,14 @@ extension AppFeature {
             id: String
         ) -> VisibleScreen {
             VisibleScreen(id: id, event: .screenView(screen, section: section, from: from))
+        }
+
+        /// 상세 웹뷰 위에 운영정책 덮개(#580)가 떠 있으면 그 덮개를, 아니면 웹이 알린 마지막 화면을 남긴다.
+        private static func detail(_ detail: CommunityDetailFeature.State, id: String) -> VisibleScreen {
+            if let policy = detail.termsWebCover {
+                return policyScreen(policy.url, id: "\(id)/policy")
+            }
+            return web(detail.analyticsScreen, id: id)
         }
 
         /// 웹뷰는 웹이 알린 마지막 화면을 그대로 남긴다.
