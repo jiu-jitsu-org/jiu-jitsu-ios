@@ -25,10 +25,15 @@ public enum DeepLink: Equatable, Sendable {
     case balanceGame(url: URL, contentId: String)
     /// 대회 상세(`/competition/{id}`, #250). 대회 탭 스택에 연다. id는 서버 대회 id(숫자 문자열)다.
     case competitionDetail(url: URL, competitionId: String)
+    /// 대회 목록(`/competition`, #583). 웹 대회 목록의 '앱 열기'로 들어오면 대회 탭 목록을 보인다.
+    /// 목록은 대회 탭의 루트 웹이 이미 그리고 있어 `url`은 분석에만 쓴다.
+    case competitionList(url: URL)
 
     public var url: URL {
         switch self {
         case let .communityPost(url, _), let .balanceGame(url, _), let .competitionDetail(url, _):
+            return url
+        case let .competitionList(url):
             return url
         }
     }
@@ -163,8 +168,11 @@ enum DeepLinkParser {
         // pathComponents는 선행 "/"를 원소로 포함하므로 걸러낸 뒤 세그먼트 수를 본다.
         let segments = url.pathComponents.filter { $0 != "/" }
         // `/competition/{id}` — 대회 id는 숫자만 받는다(#280). 없는 대회는 웹 상세가 처리한다.
-        // 목록(`/competition`)만 있는 링크는 상세가 아니라 처리하지 않는다(앱만 열린다).
+        // `/competition`(끝 `/` 포함)은 대회 목록이다(#583). 쿼리(`utm_source` 등)는 보지 않는다.
         if segments.first == competitionSegment {
+            if segments.count == 1 {
+                return .competitionList(url: url)
+            }
             guard segments.count == 2 else {
                 Log.trace("딥링크 무시(지원하지 않는 경로): \(url.absoluteString)", category: .system, level: .info)
                 return nil
