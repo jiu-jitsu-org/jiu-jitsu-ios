@@ -73,6 +73,8 @@ public struct CompetitionTabFeature: Sendable {
         case session(CommunityDetailFeature.SessionUpdate)
         // 부모가 유니버설 링크(`/competition/{id}`)로 들어온 대회 상세를 이 탭 스택에 연다(#250).
         case openDetail(url: URL, accessToken: String?)
+        // 부모가 대회 목록 링크(`/competition`)로 들어온 사람에게 목록(루트)을 보인다 — 쌓인 화면을 모두 닫는다(#583).
+        case showList
 
         public enum ViewAction: Sendable {
             case tabReselected
@@ -229,6 +231,12 @@ public struct CompetitionTabFeature: Sendable {
                 detail.entryOrigin?.via = .deeplink
                 state.path.append(.communityDetail(detail))
                 return .none
+
+            case .showList:
+                // 뒤로가기로 닫을 때(popFrom)와 같이, 닫히는 화면에 알림함 · 글 상세가 있으면 새 알림 점을 다시 읽는다.
+                let refreshesUnread = state.path.contains(where: Self.refreshesUnreadOnClose)
+                state.path.removeAll()
+                return refreshesUnread ? .send(.delegate(.unreadNotificationRefreshRequested)) : .none
 
             case .delegate:
                 return .none

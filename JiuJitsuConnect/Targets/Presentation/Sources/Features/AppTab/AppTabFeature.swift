@@ -497,6 +497,15 @@ public struct AppTabFeature: Sendable {
                     .send(.competition(.openDetail(url: url, accessToken: accessToken)))
                 )
 
+            case .deepLink(.competitionList):
+                // 대회 목록은 대회 탭의 루트다(#583). 상세 링크와 같이 홈 상세 모달을 닫고 탭을 바꾼 뒤, 쌓인 화면을 닫는다.
+                state.home.detailCover = nil
+                state.home.coverPath.removeAll()
+                return .concatenate(
+                    state.selectedTab == .competition ? .none : .send(.view(.tabSelected(.competition))),
+                    .send(.competition(.showList))
+                )
+
             case let .deepLink(link):
                 // 대회 외의 딥링크 대상은 모두 커뮤니티 영역이라, 다른 탭에 있었다면 홈으로 되돌린 뒤 넘긴다.
                 // 탭바로 돌아올 때처럼 새 알림 점도 다시 조회한다(탭 뷰가 유지돼 onAppear가 다시 오지 않음).

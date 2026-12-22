@@ -411,7 +411,8 @@ extension AppFeature {
             switch link {
             case .communityPost: return .post
             case .balanceGame: return .balanceGame
-            case .competitionDetail: return .competition
+            // 대회 목록(#583)도 대회로 센다 — 이벤트 사전의 값(post · balance_game · competition)을 늘리지 않는다.
+            case .competitionDetail, .competitionList: return .competition
             }
         }
 
