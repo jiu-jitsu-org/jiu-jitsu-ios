@@ -1,7 +1,7 @@
 import Foundation
 import ProjectDescription
 
-public let version = "1.0.0"
+public let version = "1.0.1"
 public let deploymentTargetString = "26.0"
 public let appDeploymentTargets: DeploymentTargets = .iOS(deploymentTargetString)
 public let appDestinations: Destinations = [.iPhone]
